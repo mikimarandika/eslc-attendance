@@ -1,0 +1,412 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight, ClipboardList,
+  Download, FileSpreadsheet, GraduationCap, LogOut, MessageCircle, QrCode, RefreshCw,
+  ScanLine, Search, ShieldCheck, Smartphone, UserPlus, Users, X, XCircle, Clock3
+} from "lucide-react";
+
+type Student = {
+  id: string;
+  name: string;
+  class_name: string;
+  parent_name: string | null;
+  parent_phone: string;
+  created_at: string;
+};
+
+type AttendanceRecord = {
+  id: string;
+  attendance_date: string;
+  checked_in_at: string;
+  whatsapp_message: string;
+  whatsapp_status: "sent" | "failed" | "not_configured" | "pending";
+  whatsapp_error: string | null;
+  students: { id: string; name: string; class_name: string; parent_phone: string } | Array<{ id: string; name: string; class_name: string; parent_phone: string }>;
+};
+
+type Notice = { kind: "success" | "error" | "info"; text: string };
+type Tab = "overview" | "scan" | "students" | "attendance";
+
+function jakartaToday() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const p = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+function formatDate(value: string) {
+  if (!value) return "—";
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(Date.UTC(year, month - 1, day, 5)));
+}
+
+function formatTime(value: string) {
+  return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(value));
+}
+
+function studentFromRecord(record: AttendanceRecord) {
+  return Array.isArray(record.students) ? record.students[0] : record.students;
+}
+
+function statusLabel(status: AttendanceRecord["whatsapp_status"]) {
+  if (status === "sent") return "Terkirim";
+  if (status === "failed") return "Gagal";
+  if (status === "not_configured") return "Belum terhubung";
+  return "Diproses";
+}
+
+export default function Home() {
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [whatsappConfigured, setWhatsappConfigured] = useState(false);
+  const [senderNumber, setSenderNumber] = useState("085863517173");
+  const [password, setPassword] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [students, setStudents] = useState<Student[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [attendanceDate, setAttendanceDate] = useState(jakartaToday());
+  const [loadingData, setLoadingData] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [formBusy, setFormBusy] = useState(false);
+  const [studentForm, setStudentForm] = useState({ name: "", className: "", parentName: "", parentPhone: "" });
+  const [qrModal, setQrModal] = useState<{ name: string; token: string; image: string } | null>(null);
+  const [scannerActive, setScannerActive] = useState(false);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [lastCheckin, setLastCheckin] = useState<{ name: string; date: string; time: string; whatsapp: string } | null>(null);
+  const scannerRef = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
+  const scanLockRef = useRef(false);
+
+  const notify = useCallback((kind: Notice["kind"], text: string) => {
+    setNotice({ kind, text });
+    window.setTimeout(() => setNotice((current) => current?.text === text ? null : current), 6500);
+  }, []);
+
+  const loadData = useCallback(async (date = attendanceDate) => {
+    setLoadingData(true);
+    try {
+      const [studentResponse, attendanceResponse] = await Promise.all([
+        fetch("/api/students", { cache: "no-store" }),
+        fetch(`/api/attendance?date=${encodeURIComponent(date)}`, { cache: "no-store" })
+      ]);
+      const studentPayload = await studentResponse.json();
+      const attendancePayload = await attendanceResponse.json();
+      if (!studentResponse.ok) throw new Error(studentPayload.error || "Gagal memuat siswa.");
+      if (!attendanceResponse.ok) throw new Error(attendancePayload.error || "Gagal memuat presensi.");
+      setStudents(studentPayload.students || []);
+      setAttendance(attendancePayload.attendance || []);
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Tidak dapat memuat data.");
+    } finally {
+      setLoadingData(false);
+    }
+  }, [attendanceDate, notify]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/session", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((payload) => {
+        if (!alive) return;
+        setAuthenticated(Boolean(payload.authenticated));
+        setWhatsappConfigured(Boolean(payload.whatsappConfigured));
+        setSenderNumber(payload.senderNumber || "085863517173");
+      })
+      .catch(() => undefined)
+      .finally(() => { if (alive) setCheckingSession(false); });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (authenticated) void loadData();
+  }, [authenticated, loadData]);
+
+  useEffect(() => {
+    if (authenticated && tab === "attendance") void loadData(attendanceDate);
+  }, [attendanceDate, authenticated, tab, loadData]);
+
+  useEffect(() => {
+    if (!scannerActive || tab !== "scan") return;
+    let cancelled = false;
+    let scanner: import("html5-qrcode").Html5Qrcode | null = null;
+    const begin = async () => {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+        scanner = new Html5Qrcode("eslc-qr-reader");
+        scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 245, height: 245 }, aspectRatio: 1 },
+          (decodedText) => {
+            if (scanLockRef.current) return;
+            scanLockRef.current = true;
+            void handleCheckin(decodedText);
+          },
+          () => undefined
+        );
+      } catch (error) {
+        setScannerActive(false);
+        notify("error", error instanceof Error ? error.message : "Kamera tidak dapat dibuka. Pastikan izin kamera diberikan.");
+      }
+    };
+    void begin();
+    return () => {
+      cancelled = true;
+      if (scanner) {
+        void scanner.stop().catch(() => undefined).finally(() => {
+          scanner?.clear();
+          if (scannerRef.current === scanner) scannerRef.current = null;
+        });
+      }
+    };
+  // handleCheckin is intentionally read through a ref-independent stable closure via state setter.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scannerActive, tab]);
+
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoginBusy(true);
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Login gagal.");
+      setAuthenticated(true);
+      setPassword("");
+      notify("success", "Selamat datang di portal admin ESLC.");
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Login gagal.");
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function logout() {
+    await fetch("/api/logout", { method: "POST" });
+    setAuthenticated(false);
+    setStudents([]);
+    setAttendance([]);
+    setScannerActive(false);
+    setTab("overview");
+  }
+
+  async function createStudent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormBusy(true);
+    try {
+      const response = await fetch("/api/students", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(studentForm)
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Gagal menyimpan siswa.");
+      const QRCode = await import("qrcode");
+      const image = await QRCode.toDataURL(payload.qrToken, { width: 360, margin: 2, color: { dark: "#102c68", light: "#ffffff" }, errorCorrectionLevel: "H" });
+      setQrModal({ name: payload.student.name, token: payload.qrToken, image });
+      setStudentForm({ name: "", className: "", parentName: "", parentPhone: "" });
+      await loadData();
+      notify("success", "Data siswa tersimpan dan QR unik berhasil dibuat.");
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Gagal membuat data siswa.");
+    } finally {
+      setFormBusy(false);
+    }
+  }
+
+  async function showStudentQr(student: Student, rotate = false) {
+    try {
+      const response = await fetch(`/api/students/${student.id}/qr`, { method: rotate ? "POST" : "GET" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "QR tidak dapat dimuat.");
+      const QRCode = await import("qrcode");
+      const image = await QRCode.toDataURL(payload.qrToken, { width: 360, margin: 2, color: { dark: "#102c68", light: "#ffffff" }, errorCorrectionLevel: "H" });
+      setQrModal({ name: student.name, token: payload.qrToken, image });
+      if (rotate) notify("info", "QR lama sudah tidak berlaku. Cetak dan gunakan QR yang baru.");
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "QR tidak dapat dimuat.");
+    }
+  }
+
+  async function handleCheckin(token: string) {
+    setScanBusy(true);
+    try {
+      const response = await fetch("/api/attendance", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ qrToken: token })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Presensi gagal.");
+      setLastCheckin({ name: payload.student.name, date: payload.attendance.date, time: payload.attendance.time, whatsapp: payload.whatsapp.status });
+      notify(payload.whatsapp.status === "failed" ? "info" : "success", `${payload.student.name} berhasil dicatat hadir pukul ${payload.attendance.time} WIB.`);
+      await loadData();
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Presensi gagal.");
+    } finally {
+      setScanBusy(false);
+      setScannerActive(false);
+      window.setTimeout(() => { scanLockRef.current = false; }, 1800);
+    }
+  }
+
+  function stopScanner() {
+    setScannerActive(false);
+    scanLockRef.current = false;
+    const scanner = scannerRef.current;
+    if (scanner) {
+      void scanner.stop().catch(() => undefined).finally(() => {
+        scanner.clear();
+        scannerRef.current = null;
+      });
+    }
+  }
+
+  const filteredStudents = useMemo(() => {
+    const query = studentSearch.trim().toLowerCase();
+    if (!query) return students;
+    return students.filter((student) => `${student.name} ${student.class_name} ${student.parent_phone}`.toLowerCase().includes(query));
+  }, [students, studentSearch]);
+
+  const attendanceTotal = attendance.length;
+
+  if (checkingSession) {
+    return <main className="loading-screen"><div className="loader" /><span>Menyiapkan portal ESLC...</span></main>;
+  }
+
+  if (!authenticated) {
+    return (
+      <main className="login-page">
+        <div className="login-glow glow-one" /><div className="login-glow glow-two" />
+        <section className="login-card">
+          <div className="login-brand"><img src="/eslc-logo.webp" alt="Logo ESLC English as Second Language Course" /></div>
+          <div className="login-intro">
+            <span className="eyebrow"><ShieldCheck size={14} /> ADMIN ACCESS PORTAL</span>
+            <h1>Presensi <span>ESLC</span></h1>
+            <p>Portal pengelolaan kehadiran siswa English as Second Language Course.</p>
+          </div>
+          <form onSubmit={handleLogin} className="login-form">
+            <label htmlFor="admin-password">Password administrator</label>
+            <input id="admin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Masukkan password admin" autoComplete="current-password" required />
+            <button className="primary-button full-button" type="submit" disabled={loginBusy}>{loginBusy ? <span className="button-loader" /> : <ShieldCheck size={18} />} Masuk ke Dashboard</button>
+          </form>
+          <div className="login-foot"><span className="live-dot" /> Sistem Presensi QR Code <span>•</span> Zona WIB</div>
+        </section>
+        <footer className="login-footer">© {new Date().getFullYear()} ESLC · English as Second Language Course</footer>
+        {notice && <div className={`toast ${notice.kind}`} role="status">{notice.kind === "error" ? <XCircle size={18} /> : <CheckCircle2 size={18} />}{notice.text}</div>}
+      </main>
+    );
+  }
+
+  return (
+    <main className="app-shell">
+      <aside className="sidebar">
+        <div className="side-brand"><img src="/eslc-logo.webp" alt="ESLC" /><div><strong>ESLC</strong><small>ATTENDANCE SYSTEM</small></div></div>
+        <div className="side-section-label">MENU UTAMA</div>
+        <nav className="side-nav" aria-label="Menu utama">
+          <button className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}><Activity size={18} /> Ringkasan</button>
+          <button className={tab === "scan" ? "active" : ""} onClick={() => { setTab("scan"); setScannerActive(false); }}><ScanLine size={18} /> Scan Presensi <span className="nav-pill">QR</span></button>
+          <button className={tab === "students" ? "active" : ""} onClick={() => setTab("students")}><Users size={18} /> Data Siswa</button>
+          <button className={tab === "attendance" ? "active" : ""} onClick={() => setTab("attendance")}><ClipboardList size={18} /> Rekap Presensi</button>
+        </nav>
+        <div className="sidebar-spacer" />
+        <div className="side-support"><div className="support-icon"><MessageCircle size={18} /></div><strong>WhatsApp ESLC</strong><span>{senderNumber}</span><small>Nomor bisnis pengirim</small></div>
+        <button className="logout-button" onClick={() => void logout()}><LogOut size={17} /> Keluar dari Portal</button>
+        <div className="side-version">ESLC Attendance · v1.0</div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar">
+          <div className="breadcrumb"><span>ESLC Portal</span><ChevronRight size={15} /><strong>{tab === "overview" ? "Ringkasan" : tab === "scan" ? "Scan Presensi" : tab === "students" ? "Data Siswa" : "Rekap Presensi"}</strong></div>
+          <div className="topbar-right"><span className="today-chip"><CalendarDays size={15} /> {formatDate(jakartaToday())}</span><div className="admin-avatar">A</div><div className="admin-meta"><strong>Administrator</strong><small>ESLC Management</small></div></div>
+        </header>
+
+        <div className="content-wrap">
+          {notice && <div className={`notice-bar ${notice.kind}`} role="status"><span>{notice.kind === "error" ? <XCircle size={18} /> : <CheckCircle2 size={18} />}</span>{notice.text}<button aria-label="Tutup notifikasi" onClick={() => setNotice(null)}><X size={16} /></button></div>}
+
+          {tab === "overview" && <>
+            <div className="page-heading"><div><span className="eyebrow">ENGLISH AS SECOND LANGUAGE COURSE</span><h1>Dashboard <span>Presensi</span></h1><p>Pantau kehadiran siswa dan aktivitas presensi ESLC.</p></div><button className="secondary-button" onClick={() => void loadData()} disabled={loadingData}><RefreshCw size={16} className={loadingData ? "spin" : ""} /> Perbarui Data</button></div>
+            <div className="stats-grid">
+              <StatCard icon={<Users size={21} />} label="Total Siswa" value={students.length} color="blue" note="Siswa terdaftar" />
+              <StatCard icon={<CheckCircle2 size={21} />} label="Hadir Hari Ini" value={attendanceDate === jakartaToday() ? attendanceTotal : "—"} color="green" note="Berdasarkan scan QR" />
+              <StatCard icon={<CalendarDays size={21} />} label="Tanggal Aktif" value={formatDate(jakartaToday())} color="red" note="Zona waktu Asia/Jakarta" compact />
+              <StatCard icon={<MessageCircle size={21} />} label="WhatsApp" value={whatsappConfigured ? "Terhubung" : "Belum aktif"} color="yellow" note={whatsappConfigured ? "Konfigurasi API terdeteksi" : "Perlu konfigurasi Cloud API"} compact />
+            </div>
+            <div className="dashboard-grid">
+              <section className="panel recent-panel"><div className="panel-heading"><div><h2>Presensi Terbaru</h2><p>Catatan kehadiran untuk hari ini</p></div><button className="text-button" onClick={() => setTab("attendance")}>Lihat semua <ChevronRight size={15} /></button></div>
+                {attendance.length === 0 ? <EmptyState icon={<ClipboardList size={25} />} title="Belum ada presensi" text="Presensi siswa yang berhasil dipindai akan muncul di sini." action={<button className="primary-button small-button" onClick={() => setTab("scan")}><ScanLine size={15} /> Mulai Scan</button>} /> : <div className="table-scroll"><table><thead><tr><th>SISWA</th><th>KELAS</th><th>JAM MASUK</th><th>WHATSAPP</th></tr></thead><tbody>{attendance.slice(0, 7).map((record) => { const student = studentFromRecord(record); return <tr key={record.id}><td><div className="student-cell"><span className="student-initial">{student?.name?.slice(0, 1) || "S"}</span><strong>{student?.name || "—"}</strong></div></td><td>{student?.class_name || "—"}</td><td><span className="time-cell"><Clock3 size={14} />{formatTime(record.checked_in_at)}</span></td><td><StatusPill status={record.whatsapp_status} /></td></tr>; })}</tbody></table></div>}
+              </section>
+              <section className="panel quick-panel"><div className="panel-heading"><div><h2>Akses Cepat</h2><p>Fitur operasional presensi</p></div></div>
+                <button className="quick-action" onClick={() => setTab("scan")}><span className="quick-icon blue-bg"><ScanLine size={20} /></span><span><strong>Scan QR Presensi</strong><small>Catat kehadiran siswa melalui kamera</small></span><ChevronRight size={17} /></button>
+                <button className="quick-action" onClick={() => setTab("students")}><span className="quick-icon red-bg"><UserPlus size={20} /></span><span><strong>Tambah Siswa</strong><small>Daftarkan siswa dan buat QR unik</small></span><ChevronRight size={17} /></button>
+                <button className="quick-action" onClick={() => setTab("attendance")}><span className="quick-icon yellow-bg"><FileSpreadsheet size={20} /></span><span><strong>Unduh Rekap</strong><small>Ekspor laporan ke format CSV/Excel</small></span><ChevronRight size={17} /></button>
+                <div className={`integration-note ${whatsappConfigured ? "connected" : "not-connected"}`}><span className="integration-dot" /><div><strong>{whatsappConfigured ? "WhatsApp API siap" : "WhatsApp belum dikonfigurasi"}</strong><small>{whatsappConfigured ? "Notifikasi akan dikirim setelah presensi." : "Isi kredensial Cloud API untuk mengaktifkan notifikasi."}</small></div></div>
+              </section>
+            </div>
+            <div className="info-strip"><BookOpen size={19} /><div><strong>Alur Presensi ESLC</strong><span>Daftarkan siswa → cetak QR pribadi → scan saat siswa tiba → data tersimpan dan notifikasi orang tua diproses.</span></div></div>
+          </>}
+
+          {tab === "scan" && <>
+            <div className="page-heading"><div><span className="eyebrow">CHECK-IN SISWA</span><h1>Scan <span>Presensi QR</span></h1><p>Arahkan kamera ke QR Code pribadi milik siswa untuk mencatat kehadiran.</p></div><span className="secure-tag"><ShieldCheck size={16} /> Scan Admin</span></div>
+            <div className="scan-layout">
+              <section className="panel scan-panel"><div className="panel-heading"><div><h2>Scanner QR Code</h2><p>Gunakan kamera belakang untuk hasil terbaik</p></div><span className="camera-badge"><Smartphone size={14} /> Kamera</span></div>
+                <div className={`scanner-frame ${scannerActive ? "scanner-on" : ""}`}><div id="eslc-qr-reader" className="qr-reader">{!scannerActive && <div className="scanner-placeholder"><div className="scanner-graphic"><QrCode size={65} strokeWidth={1.2} /><span className="scanner-line" /></div><strong>Kamera belum aktif</strong><small>Tekan tombol mulai untuk membuka kamera dan scan QR siswa.</small></div>}</div></div>
+                <div className="scanner-controls">{!scannerActive ? <button className="primary-button" onClick={() => { scanLockRef.current = false; setScannerActive(true); }}><ScanLine size={18} /> Mulai Scan Kamera</button> : <button className="danger-button" onClick={stopScanner}><X size={17} /> Hentikan Kamera</button>}<span className="camera-hint">Pastikan browser mendapat izin akses kamera.</span></div>
+                {scanBusy && <div className="scan-processing"><span className="button-loader dark-loader" /> Memproses presensi...</div>}
+              </section>
+              <section className="scan-side-column">
+                <div className="panel scan-result-panel"><div className="panel-heading"><div><h2>Hasil Scan Terakhir</h2><p>Informasi check-in terbaru</p></div></div>
+                  {lastCheckin ? <div className="last-checkin"><div className="checkin-success-icon"><Check size={27} /></div><span className="success-label">BERHASIL HADIR</span><h3>{lastCheckin.name}</h3><div className="checkin-detail"><span>Tanggal</span><strong>{formatDate(lastCheckin.date)}</strong></div><div className="checkin-detail"><span>Jam masuk</span><strong>{lastCheckin.time} WIB</strong></div><div className="checkin-detail"><span>WhatsApp</span><StatusPill status={lastCheckin.whatsapp as AttendanceRecord["whatsapp_status"]} /></div></div> : <EmptyState icon={<QrCode size={24} />} title="Menunggu scan" text="Hasil presensi akan tampil setelah QR siswa berhasil dibaca." />}
+                </div>
+                <div className="panel scan-instructions"><h3><ShieldCheck size={17} /> Petunjuk Presensi</h3><ol><li>Pastikan siswa sudah terdaftar di menu Data Siswa.</li><li>Buka QR Code milik siswa yang bersangkutan.</li><li>Arahkan QR ke area kamera hingga terbaca.</li><li>Sistem mencatat tanggal dan jam WIB secara otomatis.</li><li>Notifikasi WhatsApp orang tua dikirim jika API sudah aktif.</li></ol></div>
+              </section>
+            </div>
+          </>}
+
+          {tab === "students" && <>
+            <div className="page-heading"><div><span className="eyebrow">STUDENT DIRECTORY</span><h1>Data <span>Siswa</span></h1><p>Kelola daftar siswa dan QR Code presensi masing-masing.</p></div><div className="heading-count"><GraduationCap size={19} /><strong>{students.length}</strong><span>Siswa</span></div></div>
+            <div className="students-layout">
+              <section className="panel add-student-panel"><div className="panel-heading"><div><h2>Tambah Siswa Baru</h2><p>QR Code unik dibuat otomatis setelah data disimpan.</p></div><span className="form-step">01</span></div>
+                <form onSubmit={createStudent} className="student-form">
+                  <label>Nama lengkap siswa<input value={studentForm.name} onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })} placeholder="Contoh: Marcel" maxLength={100} required /></label>
+                  <label>Kelas / Level<input value={studentForm.className} onChange={(e) => setStudentForm({ ...studentForm, className: e.target.value })} placeholder="Contoh: Beginner A" maxLength={50} required /></label>
+                  <label>Nama orang tua / wali<input value={studentForm.parentName} onChange={(e) => setStudentForm({ ...studentForm, parentName: e.target.value })} placeholder="Nama orang tua / wali" maxLength={100} /></label>
+                  <label>Nomor WhatsApp orang tua<input type="tel" value={studentForm.parentPhone} onChange={(e) => setStudentForm({ ...studentForm, parentPhone: e.target.value })} placeholder="081280788600" required /><small>Masukkan nomor aktif Indonesia. Sistem menormalkan ke format +62.</small></label>
+                  <button type="submit" className="primary-button full-button" disabled={formBusy}>{formBusy ? <span className="button-loader" /> : <UserPlus size={17} />} Simpan Siswa & Buat QR</button>
+                </form>
+              </section>
+              <section className="panel student-list-panel"><div className="panel-heading"><div><h2>Daftar Siswa</h2><p>{students.length} siswa terdaftar di database ESLC</p></div><button className="icon-button" onClick={() => void loadData()} aria-label="Perbarui daftar"><RefreshCw size={17} /></button></div>
+                <div className="search-box"><Search size={17} /><input value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Cari nama, kelas, atau nomor WhatsApp..." /></div>
+                {filteredStudents.length === 0 ? <EmptyState icon={<Users size={24} />} title="Siswa belum ditemukan" text={students.length ? "Ubah kata pencarian Anda." : "Tambahkan siswa pertama melalui formulir di samping."} /> : <div className="student-list">{filteredStudents.map((student) => <div className="student-row" key={student.id}><span className="student-avatar">{student.name.slice(0, 1).toUpperCase()}</span><div className="student-main"><strong>{student.name}</strong><small>{student.class_name} · {student.parent_phone}</small></div><button className="qr-action" onClick={() => void showStudentQr(student)}><QrCode size={16} /> QR</button><button className="more-action" title="Buat ulang QR" aria-label={`Buat ulang QR ${student.name}`} onClick={() => void showStudentQr(student, true)}><RefreshCw size={15} /></button></div>)}</div>}
+              </section>
+            </div>
+          </>}
+
+          {tab === "attendance" && <>
+            <div className="page-heading"><div><span className="eyebrow">ATTENDANCE REPORT</span><h1>Rekap <span>Presensi</span></h1><p>Lihat catatan kehadiran siswa dan unduh laporan untuk administrasi.</p></div><a className="primary-button anchor-button" href={`/api/export?date=${encodeURIComponent(attendanceDate)}`}><Download size={17} /> Unduh Excel / CSV</a></div>
+            <section className="panel attendance-panel"><div className="attendance-toolbar"><div><h2>Data Kehadiran</h2><p>{attendance.length} catatan pada {formatDate(attendanceDate)}</p></div><label className="date-filter"><CalendarDays size={16} /><span>Tanggal</span><input type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} /></label></div>
+              {attendance.length === 0 ? <EmptyState icon={<ClipboardList size={26} />} title="Belum ada data pada tanggal ini" text="Pilih tanggal lain atau lakukan scan QR untuk mencatat kehadiran." action={<button className="secondary-button" onClick={() => setTab("scan")}><ScanLine size={16} /> Buka Scanner</button>} /> : <div className="table-scroll"><table className="attendance-table"><thead><tr><th>NO</th><th>NAMA SISWA</th><th>KELAS</th><th>TANGGAL MASUK</th><th>JAM MASUK</th><th>NO WHATSAPP</th><th>STATUS PESAN</th></tr></thead><tbody>{attendance.map((record, index) => { const student = studentFromRecord(record); return <tr key={record.id}><td className="row-number">{index + 1}</td><td><div className="student-cell"><span className="student-initial">{student?.name?.slice(0, 1) || "S"}</span><strong>{student?.name || "—"}</strong></div></td><td>{student?.class_name || "—"}</td><td>{formatDate(record.attendance_date)}</td><td><span className="time-cell"><Clock3 size={14} />{formatTime(record.checked_in_at)} WIB</span></td><td>{student?.parent_phone || "—"}</td><td><StatusPill status={record.whatsapp_status} /></td></tr>; })}</tbody></table></div>}
+              <div className="report-foot"><span><ShieldCheck size={15} /> Data diambil langsung dari database ESLC.</span><a href={`/api/export?date=${encodeURIComponent(attendanceDate)}`}><Download size={15} /> Download CSV</a></div>
+            </section>
+          </>}
+        </div>
+        <footer className="app-footer"><span>© {new Date().getFullYear()} ESLC · English as Second Language Course</span><span>Presensi digital berbasis QR Code</span></footer>
+      </section>
+
+      {qrModal && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setQrModal(null); }}><section className="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-title"><button className="modal-close" onClick={() => setQrModal(null)} aria-label="Tutup"><X size={19} /></button><div className="modal-qr-icon"><QrCode size={23} /></div><span className="eyebrow">STUDENT ATTENDANCE QR</span><h2 id="qr-title">{qrModal.name}</h2><p>QR Code pribadi untuk presensi ESLC. Simpan atau cetak kartu ini.</p><div className="qr-image-wrap"><img src={qrModal.image} alt={`QR presensi ${qrModal.name}`} /></div><div className="qr-caption"><ShieldCheck size={15} /> QR unik · Berlaku untuk akun siswa ini</div><a className="primary-button full-button anchor-button" href={qrModal.image} download={`ESLC-QR-${qrModal.name.replace(/[^a-z0-9-]/gi, "-")}.png`}><Download size={17} /> Download QR Code</a><button className="secondary-button full-button" onClick={() => window.print()}><FileSpreadsheet size={16} /> Cetak halaman</button></section></div>}
+    </main>
+  );
+}
+
+function StatCard({ icon, label, value, color, note, compact = false }: { icon: React.ReactNode; label: string; value: string | number; color: string; note: string; compact?: boolean }) {
+  return <div className={`stat-card ${color}`}><div className="stat-top"><span>{label}</span><span className="stat-icon">{icon}</span></div><strong className={compact ? "compact-value" : ""}>{value}</strong><small>{note}</small></div>;
+}
+
+function StatusPill({ status }: { status: AttendanceRecord["whatsapp_status"] }) {
+  const kind = status === "sent" ? "sent" : status === "failed" ? "failed" : status === "not_configured" ? "muted" : "pending";
+  return <span className={`status-pill ${kind}`}><span />{statusLabel(status)}</span>;
+}
+
+function EmptyState({ icon, title, text, action }: { icon: React.ReactNode; title: string; text: string; action?: React.ReactNode }) {
+  return <div className="empty-state"><div className="empty-icon">{icon}</div><strong>{title}</strong><p>{text}</p>{action}</div>;
+}
