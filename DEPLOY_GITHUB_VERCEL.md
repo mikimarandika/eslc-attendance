@@ -4,7 +4,7 @@
 
 1. Ekstrak ZIP.
 2. Buka folder `eslc-attendance` dan unggah **isi di dalamnya** ke root repository GitHub. Jangan unggah ZIP sebagai file tunggal.
-3. Pastikan `package.json` terlihat langsung di halaman utama repository. Struktur root minimal berisi `app/`, `lib/`, `public/`, `supabase/`, `package.json`, dan `next.config.ts`.
+3. Pastikan `package.json` terlihat langsung di halaman utama repository. Struktur root minimal berisi `app/`, `lib/`, `public/`, `supabase/`, `package.json`, dan `next.config.ts`. Versi pembaruan ini adalah ESLC Attendance 1.1.1. Nomor bisnis/pengirim yang ditampilkan: `081280788600`; nomor orang tua Marcel: `083848444763`.
 4. Jangan unggah `.env.local` atau nilai API key/password. `.gitignore` sudah mengecualikan `.env.local`.
 
 ## B. Siapkan database Supabase
@@ -27,23 +27,41 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase Secret key (`sb_secret_...`) atau key lama `service_role` | Ya |
 | `ADMIN_PASSWORD` | Password admin kuat buatan ESLC | Ya |
 | `SESSION_SECRET` | String acak rahasia minimal 32 karakter | Ya |
+| `WHATSAPP_BUSINESS_NUMBER` | Nomor pengirim untuk ditampilkan pada portal, `081280788600` | Opsional |
 | `WHATSAPP_ACCESS_TOKEN` | Token Cloud API dari Meta | Opsional |
 | `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID ESLC dari Meta | Opsional |
 | `WHATSAPP_TEMPLATE_NAME` | Nama template pesan yang sudah disetujui | Opsional |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | Kode bahasa template, default `id` | Opsional |
 | `WHATSAPP_API_VERSION` | Versi Graph API yang digunakan akun Meta | Opsional |
 
-Catatan: `WHATSAPP_BUSINESS_NUMBER` tidak dibaca oleh kode aplikasi. Nomor pengirim ESLC harus terdaftar pada WhatsApp Business Platform dan diwakili oleh `WHATSAPP_PHONE_NUMBER_ID`.
+Catatan: `WHATSAPP_BUSINESS_NUMBER` hanya mengatur nomor pengirim yang ditampilkan di portal. Pengiriman API sebenarnya memakai `WHATSAPP_PHONE_NUMBER_ID`; pastikan Phone Number ID tersebut milik nomor bisnis ESLC `081280788600`. Nomor orang tua Marcel yang dituju adalah `083848444763`.
 
 6. Klik Deploy. Setelah mengubah environment variables, lakukan redeploy agar deployment memuat nilai terbaru.
+
+### Update nomor orang tua Marcel pada database yang sudah ada
+
+Jika tabel sudah dibuat dari versi sebelumnya, buka Supabase → SQL Editor dan jalankan isi `supabase/update_marcel_parent_phone.sql` satu kali. Script ini mengubah nomor orang tua Marcel menjadi `083848444763` (nilai database: `6283848444763`). Untuk data uji pada instalasi baru, `supabase/schema.sql` sekarang sudah memakai nomor yang baru.
+
+Di Vercel, tambahkan/perbarui `WHATSAPP_BUSINESS_NUMBER=081280788600` lalu redeploy. Jika nomor pengirim Cloud API juga berubah, daftarkan nomor tersebut di Meta dan gunakan Phone Number ID miliknya; jangan memakai Phone Number ID nomor lama.
 
 ## D. Tes setelah deploy
 
 1. Buka URL HTTPS Vercel dan login menggunakan `ADMIN_PASSWORD`.
 2. Buka menu Data Siswa, pastikan siswa Marcel tampil dan QR miliknya bisa dibuka.
-3. Izinkan kamera pada browser HP, lalu scan QR Marcel dari perangkat lain atau cetak QR-nya.
-4. Pastikan tanggal/jam presensi tercatat dan rekap dapat diekspor. Scan ulang pada hari yang sama semestinya ditolak sebagai duplikat.
-5. WhatsApp baru akan benar-benar terkirim setelah kredensial Cloud API, Phone Number ID, serta template yang disetujui sudah dikonfigurasi.
+3. Untuk mengubah data, tekan ikon pensil pada baris siswa. Perubahan data tidak merotasi QR sehingga QR yang sudah dicetak tetap berlaku.
+4. Buka menu Scan Presensi di HP melalui Chrome Android atau Safari iPhone (bukan browser dalam aplikasi). Tekan Mulai Scan Kamera dan pilih Izinkan saat diminta.
+5. Scanner akan mencoba memilih kamera belakang; jika ID kamera tak dapat dipakai, scanner fallback ke `facingMode: environment`. Kotak scan dibuat dinamis sesuai dimensi video.
+6. Pastikan tanggal/jam presensi tercatat dan rekap dapat diekspor. Scan ulang pada hari yang sama semestinya ditolak sebagai duplikat.
+7. Tombol Instal App di header menyediakan prompt instalasi di browser yang mendukung. Di iPhone gunakan Safari → Share → Add to Home Screen.
+8. WhatsApp baru akan benar-benar terkirim setelah kredensial Cloud API, Phone Number ID, serta template yang disetujui sudah dikonfigurasi.
+
+### Jika kamera HP tidak terbuka
+
+- Pastikan URL dimulai `https://` dan halaman dibuka langsung di Chrome/Safari.
+- Buka Site settings / pengaturan situs pada browser, ubah Camera menjadi Allow, kemudian muat ulang.
+- Tutup aplikasi lain yang sedang memakai kamera.
+- Periksa apakah browser mendapat izin kamera dari pengaturan sistem HP.
+- Instalasi PWA tidak menghilangkan kebutuhan izin kamera; izin kamera tetap diberikan oleh browser/perangkat.
 
 ## Catatan privasi dan keamanan
 

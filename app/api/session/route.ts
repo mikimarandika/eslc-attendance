@@ -6,6 +6,6 @@ export function GET(request: NextRequest) {
   return NextResponse.json({
     authenticated: isAdminRequest(request),
     whatsappConfigured: isWhatsAppConfigured(),
-    senderNumber: process.env.WHATSAPP_BUSINESS_NUMBER || "085863517173"
+    senderNumber: process.env.WHATSAPP_BUSINESS_NUMBER || "081280788600"
   });
 }

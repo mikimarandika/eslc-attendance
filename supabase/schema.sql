@@ -42,7 +42,7 @@ select
   'Marcel',
   'Trial Class',
   'Orang Tua Marcel',
-  '6281280788600',
+  '6283848444763',
   encode(gen_random_bytes(32), 'hex')
 where not exists (
   select 1 from public.students where lower(name) = 'marcel' and class_name = 'Trial Class'

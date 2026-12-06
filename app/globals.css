@@ -8,3 +8,113 @@
 @media(max-width:820px){.sidebar{width:72px;padding:17px 9px}.side-brand{justify-content:center;padding:0 0 18px}.side-brand img{width:48px;height:45px}.side-brand div,.side-section-label,.side-nav button:not(.active) .nav-pill,.side-nav button{font-size:0}.side-nav button{justify-content:center;padding:0}.side-nav button svg{width:20px;height:20px}.side-nav button .nav-pill{font-size:7px;position:absolute;margin:0 0 29px 31px}.side-support,.side-version,.logout-button{font-size:0}.logout-button{justify-content:center;padding:0}.main-area{margin-left:72px;width:calc(100% - 72px)}.topbar{padding:0 18px}.content-wrap{padding:24px 18px}.app-footer{padding-left:18px;padding-right:18px}.students-layout{grid-template-columns:1fr}.scan-layout{grid-template-columns:1fr}}
 @media(max-width:560px){.login-card{padding:23px 23px 20px}.login-brand{height:125px}.login-brand img{width:180px;height:120px}.login-intro h1{font-size:30px}.topbar{height:62px}.breadcrumb{font-size:9px;gap:4px}.today-chip{font-size:0;padding:8px}.today-chip svg{width:17px;height:17px}.admin-meta{display:none}.content-wrap{padding:20px 12px}.page-heading{align-items:flex-start;flex-direction:column}.page-heading h1{font-size:25px}.page-heading p{font-size:10px;line-height:1.5}.stats-grid{gap:9px}.stat-card{padding:12px}.stat-top{font-size:9px}.stat-icon{width:31px;height:31px}.stat-card>strong{font-size:23px}.stat-card>strong.compact-value{font-size:13px}.stat-card>small{font-size:8px}.dashboard-grid{gap:11px}.recent-panel,.quick-panel,.scan-panel,.scan-result-panel,.scan-instructions,.add-student-panel,.student-list-panel,.attendance-panel{padding:14px}.quick-panel{display:block}.quick-action{padding:10px 0}.info-strip{align-items:flex-start}.info-strip span{line-height:1.5}.app-footer{font-size:8px;padding:13px 12px 17px}.scanner-frame{min-height:300px;padding:8px}.scanner-placeholder{min-height:280px}.attendance-toolbar{align-items:flex-start;flex-direction:column}.date-filter{width:100%;justify-content:flex-start}.date-filter input{margin-left:auto}.report-foot{align-items:flex-start;flex-direction:column}.heading-count{align-self:flex-start}.secure-tag{font-size:8px}.scanner-controls{align-items:flex-start;flex-direction:column}.login-footer{font-size:8px}.qr-modal{padding:23px 18px}.stats-grid .stat-card:nth-child(3) .stat-icon,.stats-grid .stat-card:nth-child(4) .stat-icon{width:29px;height:29px}}
 @media print{body{background:#fff}.sidebar,.topbar,.content-wrap,.app-footer,.modal-close,.qr-modal .primary-button,.qr-modal .secondary-button{display:none!important}.modal-backdrop{position:static;background:#fff;padding:0}.qr-modal{box-shadow:none;border:0;width:100%;max-width:100%}.qr-image-wrap{border:0}}
+
+/* ESLC mobile and camera improvements */
+.install-button{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;border:1px solid #dbe8fb;border-radius:10px;background:#eff6ff;color:#225fae;font-size:10px;font-weight:900;white-space:nowrap;transition:.18s}
+.install-button:hover{background:#e4f0ff;transform:translateY(-1px)}
+.install-button.is-installed{background:#eaf8f1;border-color:#d5f0e2;color:#16865e}
+.mobile-bottom-nav{display:none}
+.student-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.edit-action{background:#fff9ea;border-color:#f7e8be;color:#ad7a13}
+.edit-modal,.install-modal{width:min(100%,480px);max-height:min(88dvh,850px);overflow:auto;background:#fff;border-radius:22px;padding:25px 25px 22px;text-align:left;position:relative;box-shadow:0 25px 80px rgba(4,20,51,.28)}
+.edit-modal>.modal-qr-icon,.install-modal>.modal-qr-icon{margin:0 0 12px}
+.edit-modal h2,.install-modal h2{font:900 22px 'Nunito',sans-serif;color:#17366f;margin:5px 0}
+.edit-modal>p,.install-modal>p{font-size:12px;color:#8795aa;line-height:1.6;margin:0 0 17px}
+.edit-student-form{gap:11px}
+.edit-student-form label{font-size:11px}
+.edit-student-form input{height:44px;font-size:13px}
+.edit-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:8px}
+.install-instructions{display:grid;gap:8px;background:#f6f8fc;border:1px solid #e9eef6;border-radius:14px;padding:15px;color:#53647f;font-size:12px;line-height:1.6}
+.install-instructions strong{color:#18376f;font-size:13px}
+.install-instructions ol{padding-left:20px;margin:0 0 7px;display:grid;gap:5px}
+
+.qr-reader{display:block;width:100%!important;max-width:640px;min-width:0;min-height:240px;overflow:hidden;border-radius:12px}
+.qr-reader video{display:block;width:100%!important;height:auto!important;max-width:100%!important;max-height:min(68dvh,560px);object-fit:cover;border-radius:12px}
+.qr-reader canvas{max-width:100%!important}
+.qr-reader>div{max-width:100%}
+.qr-reader #eslc-qr-reader__dashboard_section_csr{padding:8px 4px 2px;text-align:center}
+.qr-reader #eslc-qr-reader__dashboard_section_csr button{min-height:38px;padding:8px 13px;font-size:12px}
+.qr-reader #eslc-qr-reader__dashboard_section_csr select{min-height:38px;max-width:100%;font-size:13px}
+.scanner-frame{min-width:0;width:100%}
+.scanner-frame.scanner-on{align-items:flex-start;min-height:260px}
+.scanner-frame.scanner-on .qr-reader{min-height:260px}
+.scanner-placeholder small{max-width:310px;font-size:11px}
+.camera-hint{max-width:450px;font-size:10px;line-height:1.5}
+
+@media(max-width:820px){
+  .student-row{gap:8px}
+  .student-actions{gap:5px}
+  .scanner-frame{padding:10px}
+}
+@media(max-width:760px){
+  .sidebar{display:none}
+  .main-area{margin-left:0;width:100%;min-height:100dvh}
+  .mobile-bottom-nav{position:fixed;z-index:25;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid #e4eaf3;box-shadow:0 -8px 28px rgba(25,53,104,.08);backdrop-filter:blur(16px)}
+  .mobile-bottom-nav button{border:0;background:transparent;border-radius:11px;min-height:52px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;color:#8998ae;font-size:10px;font-weight:800;min-width:0}
+  .mobile-bottom-nav button.active{background:#edf5ff;color:#216cbd}
+  .content-wrap{padding:18px 14px calc(100px + env(safe-area-inset-bottom))}
+  .topbar{position:sticky;top:0;z-index:15;min-height:62px;height:auto;padding:10px 14px;background:rgba(255,255,255,.94);backdrop-filter:blur(15px)}
+  .topbar-right{gap:8px}
+  .install-button{min-height:34px;padding:0 9px;font-size:10px}
+  .topbar .admin-avatar,.topbar .admin-meta{display:none}
+  .page-heading{gap:12px}
+  .students-layout{grid-template-columns:minmax(0,1fr);gap:13px}
+  .scan-layout{grid-template-columns:minmax(0,1fr);gap:13px}
+  .scan-side-column{grid-template-columns:minmax(0,1fr)}
+  .scanner-frame{min-height:300px}
+  .scanner-frame.scanner-on{min-height:250px}
+  .qr-reader{min-height:240px}
+  .student-list{max-height:none;overflow:visible}
+  .student-row{flex-wrap:wrap;padding:12px 0}
+  .student-main{flex:1 1 calc(100% - 52px);}
+  .student-actions{width:100%;justify-content:flex-end;padding-left:43px}
+  .qr-action{height:36px;font-size:11px;padding:0 13px}
+  .more-action{width:36px;height:36px}
+  .attendance-table{min-width:760px}
+  .edit-modal,.install-modal{padding:23px 18px 18px;border-radius:19px}
+}
+@media(max-width:560px){
+  html,body{min-height:100%;overscroll-behavior-y:contain}
+  .login-page{min-height:100dvh;padding:20px 14px}
+  .login-card{width:100%;max-width:440px}
+  .topbar{gap:8px}
+  .breadcrumb{font-size:10px;min-width:0}
+  .topbar-right{flex-shrink:0}
+  .today-chip{font-size:0!important;padding:8px!important}
+  .today-chip svg{width:17px;height:17px}
+  .install-button span{font-size:10px}
+  .content-wrap{padding:16px 12px calc(98px + env(safe-area-inset-bottom))}
+  .page-heading h1{font-size:26px}
+  .page-heading p{font-size:12px}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .stat-card{min-width:0}
+  .stat-card>strong{font-size:22px}
+  .panel{border-radius:15px}
+  .scan-panel,.scan-result-panel,.scan-instructions,.add-student-panel,.student-list-panel,.attendance-panel{padding:14px}
+  .scanner-frame{padding:7px;min-height:260px}
+  .scanner-frame.scanner-on{padding:7px;min-height:220px}
+  .qr-reader{min-height:220px}
+  .qr-reader video{max-height:55dvh;object-fit:contain;background:#0b1425}
+  .scanner-placeholder{min-height:235px;padding:14px}
+  .scanner-placeholder small{font-size:11px}
+  .scanner-controls{gap:10px}
+  .scanner-controls .primary-button,.scanner-controls .danger-button{width:100%;min-height:46px}
+  .camera-hint{font-size:10px}
+  .student-form input,.edit-student-form input,.login-form input{height:46px;font-size:16px}
+  .search-box{height:44px}
+  .search-box input{font-size:14px}
+  .student-row{gap:9px}
+  .student-main small{font-size:10px;white-space:normal;word-break:break-word}
+  .heading-count{padding:9px 12px}
+  .attendance-toolbar{gap:12px}
+  .date-filter{height:44px}
+  .report-foot{font-size:10px}
+  .edit-modal-actions{flex-direction:column-reverse}
+  .edit-modal-actions button{width:100%;min-height:44px}
+  .modal-backdrop{padding:12px}
+  .qr-modal{max-height:90dvh;overflow:auto}
+}
+@media(hover:none){.primary-button:hover,.install-button:hover{transform:none}}
+
+/* The QR library needs a measurable container before it requests the camera. */
+.qr-reader:empty{display:block!important}

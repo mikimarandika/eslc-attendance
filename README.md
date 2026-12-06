@@ -7,16 +7,20 @@ Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Ne
 - Login portal administrator dengan cookie HTTP-only.
 - Tambah siswa, nomor WhatsApp orang tua, dan QR unik per siswa.
 - Tampilkan, unduh, cetak, dan buat ulang QR siswa.
-- Scan QR dengan kamera belakang HP/tablet atau webcam.
+- Scan QR dengan kamera belakang HP/tablet atau webcam; pemilihan kamera belakang otomatis dengan fallback ke kamera lingkungan perangkat.
+- Area scan menyesuaikan ukuran layar/video kamera dan menampilkan petunjuk jika HTTPS atau izin kamera bermasalah.
+- Tampilan responsif untuk HP, termasuk navigasi bawah dan tombol instal aplikasi.
+- Edit nama siswa, kelas, nama orang tua, dan nomor WhatsApp tanpa mengganti QR lama.
+- PWA installable: dapat ditambahkan ke layar utama Android dan iPhone; menyediakan halaman offline informatif (fitur presensi tetap membutuhkan internet).
 - Tanggal dan jam presensi dibuat oleh server dengan zona `Asia/Jakarta`.
 - Satu presensi per siswa per tanggal; scan ulang ditolak sebagai duplikat.
 - Rekap presensi berdasarkan tanggal dan ekspor CSV berformat UTF-8 (dapat dibuka di Excel).
 - Notifikasi template WhatsApp sesudah presensi, bila Cloud API sudah dikonfigurasi.
-- Data uji Marcel dengan nomor orang tua `081280788600` (disimpan sebagai `6281280788600`).
+- Data uji Marcel dengan nomor orang tua `083848444763` (disimpan sebagai `6283848444763`).
 
 ## 1. Persiapan
 
-- Node.js 20.9 atau lebih baru.
+- Node.js 22.x (sesuai versi yang ditetapkan pada project Vercel).
 - Akun Supabase dan satu project PostgreSQL.
 - Akun Vercel (opsional untuk hosting) atau server Node.js.
 - WhatsApp Business Platform Cloud API (opsional, hanya diperlukan untuk mengirim notifikasi otomatis).
@@ -56,16 +60,43 @@ Kemudian jalankan:
 npm run dev
 ```
 
-Buka `http://localhost:3000`. Masuk dengan nilai `ADMIN_PASSWORD` yang sudah Anda isi. Di menu **Data Siswa**, pilih QR pada baris Marcel untuk menampilkan QR percobaannya.
+Buka `http://localhost:3000`. Masuk dengan nilai `ADMIN_PASSWORD` yang sudah Anda isi. Di menu **Data Siswa**, pilih QR pada baris Marcel untuk menampilkan QR percobaannya. Gunakan perangkat kedua untuk menampilkan QR saat mengetes kamera HP petugas.
+
+## 4. Scan kamera HP, ubah data siswa, dan instal aplikasi
+
+### Scan kamera HP
+
+1. Buka URL deployment Vercel yang menggunakan `https://` langsung melalui Chrome Android atau Safari iPhone (hindari browser di dalam aplikasi/chat).
+2. Login ke portal admin, buka menu **Scan Presensi**, lalu tekan **Mulai Scan Kamera**.
+3. Ketika browser meminta izin, pilih **Izinkan**. Kamera belakang dipilih otomatis jika browser dapat mengenali label kamera; bila pemilihan ID kamera gagal, scanner mencoba preferensi kamera belakang perangkat.
+4. Arahkan QR siswa ke kotak scan. Kamera akan berhenti setelah satu hasil scan diproses; tekan Mulai Scan lagi untuk siswa berikutnya.
+
+Jika kamera tidak terbuka, periksa izin situs: ikon gembok / Site settings → Camera → Allow, tutup aplikasi lain yang sedang memakai kamera, lalu muat ulang halaman. Scanner memerlukan HTTPS dan koneksi internet. `localhost` dapat digunakan untuk pengembangan lokal.
+
+### Ubah data siswa
+
+1. Buka menu **Data Siswa**.
+2. Pada baris siswa, tekan ikon pensil.
+3. Ubah nama, kelas/level, nama orang tua, atau nomor WhatsApp.
+4. Tekan **Simpan Perubahan**. QR Code tidak berubah, jadi QR yang sudah dicetak tetap berlaku.
+
+### Instal aplikasi ke HP (PWA)
+
+Aplikasi mempunyai Web App Manifest, ikon 192px/512px, dan service worker. Buka situs Vercel melalui HTTPS:
+
+- **Android / Chrome:** tekan tombol **Instal App** di header, atau menu tiga titik Chrome → Install app / Add to Home screen → konfirmasi.
+- **iPhone / Safari:** tekan tombol **Instal App** untuk melihat petunjuk, lalu Share → Add to Home Screen → Add.
+
+Instalasi menghasilkan ikon ESLC di layar utama dan aplikasi terbuka dalam tampilan mandiri. Saat offline aplikasi menampilkan halaman informasi offline; scan QR, login, database, dan pengiriman WhatsApp tetap memerlukan koneksi internet.
 
 ## 4. Aktifkan notifikasi WhatsApp otomatis (opsional)
 
-Aplikasi menggunakan endpoint WhatsApp Business Cloud API dengan `Phone Number ID`, access token, dan template pesan yang disetujui. Nomor telepon pengirim `085863517173` saja tidak cukup untuk autentikasi API. Nomor tersebut harus benar-benar terdaftar pada akun WhatsApp Business Platform yang Anda kelola.
+Aplikasi menggunakan endpoint WhatsApp Business Cloud API dengan `Phone Number ID`, access token, dan template pesan yang disetujui. Nomor pengirim ESLC yang ditampilkan adalah `081280788600` (format API: `6281280788600`). Nomor ini harus benar-benar terdaftar pada akun WhatsApp Business Platform dan cocok dengan `WHATSAPP_PHONE_NUMBER_ID`. Nomor orang tua Marcel sebagai penerima adalah `083848444763` (format database/API: `6283848444763`).
 
 Isi environment berikut di `.env.local` setelah konfigurasi Meta selesai:
 
 ```env
-WHATSAPP_BUSINESS_NUMBER=085863517173
+WHATSAPP_BUSINESS_NUMBER=081280788600
 WHATSAPP_ACCESS_TOKEN=YOUR_META_ACCESS_TOKEN
 WHATSAPP_PHONE_NUMBER_ID=YOUR_PHONE_NUMBER_ID
 WHATSAPP_API_VERSION=v27.0
@@ -82,6 +113,12 @@ Halo Bapak/Ibu, kami informasikan bahwa {{1}} telah hadir di ESLC pada {{2}} puk
 Pastikan template sudah disetujui, nomor pengirim sudah aktif pada Cloud API, access token memiliki izin pengiriman pesan yang diperlukan, dan orang tua telah memberikan persetujuan untuk menerima notifikasi. Cocokkan `WHATSAPP_TEMPLATE_LANGUAGE` dengan kode bahasa yang ditampilkan pada template di Meta. Setelah mengubah environment, restart aplikasi atau redeploy.
 
 Ketika konfigurasi belum lengkap, presensi tetap tersimpan dan status WhatsApp ditandai **Belum terhubung**. Jika API menolak pengiriman, kehadiran tetap tersimpan dan status pesan menjadi **Gagal** beserta ringkasan error.
+
+### Perubahan nomor pada database yang sudah berjalan
+
+Jika project Supabase sebelumnya sudah menjalankan `supabase/schema.sql`, jalankan satu kali file `supabase/update_marcel_parent_phone.sql` di SQL Editor untuk mengganti nomor orang tua Marcel menjadi `083848444763`. Perubahan `schema.sql` hanya memengaruhi database baru atau baris seed yang belum ada.
+
+Pengirim tampilan di portal ESLC adalah `081280788600`. Atur `WHATSAPP_BUSINESS_NUMBER=081280788600` di Vercel agar nomor yang ditampilkan sesuai. Untuk pengiriman sungguhan, pastikan nomor tersebut sudah terdaftar di WhatsApp Cloud API dan ubah `WHATSAPP_PHONE_NUMBER_ID` ke Phone Number ID yang benar-benar milik nomor pengirim tersebut.
 
 ## 5. Deploy ke Vercel
 
