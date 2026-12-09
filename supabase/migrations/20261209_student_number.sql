@@ -1,18 +1,25 @@
 -- ESLC Attendance: nomor siswa permanen dan berurutan.
--- Aman dijalankan pada database yang sudah memiliki siswa dan presensi.
--- UUID id, qr_token, serta relasi attendance.student_id tidak diubah.
+-- Aman dijalankan pada database lama; UUID, QR token, serta relasi presensi tidak diubah.
+-- Siswa lama yang belum memiliki nomor diberi nomor mengikuti urutan nama seperti daftar siswa versi sebelumnya.
+-- Nomor yang sudah ada dipertahankan; siswa tanpa nomor ditempatkan setelah nomor tertinggi.
 
 create sequence if not exists public.students_student_number_seq;
 
 alter table public.students
   add column if not exists student_number bigint;
 
-with numbered_students as (
-  select
-    id,
-    row_number() over (order by created_at asc nulls last, id asc) as assigned_number
+with current_max as (
+  select coalesce(max(student_number), 0) as max_number
   from public.students
-  where student_number is null
+), numbered_students as (
+  select
+    students.id,
+    current_max.max_number + row_number() over (
+      order by students.name asc, students.created_at asc nulls last, students.id asc
+    ) as assigned_number
+  from public.students
+  cross join current_max
+  where students.student_number is null
 )
 update public.students as students
 set student_number = numbered_students.assigned_number

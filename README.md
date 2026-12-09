@@ -1,5 +1,11 @@
 # ESLC — English as Second Language Course Attendance
 
+## Catatan audit paket 1.2.1
+
+- Penomoran siswa lama mengikuti urutan nama pada daftar versi sebelumnya; nomor yang sudah terisi tidak ditimpa.
+- Pendeteksian duplikat menyamakan nomor WhatsApp dengan awalan `08`, `8`, atau `62`.
+- Build produksi harus tetap dikonfirmasi melalui `npm run build` di lingkungan yang dapat mengunduh dependency.
+
 Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Next.js, Supabase PostgreSQL, pemindaian kamera browser, impor data siswa dari Excel, ekspor laporan `.xlsx` berformat profesional, kalender rekap harian/bulanan, dan integrasi opsional WhatsApp Business Cloud API.
 
 ## Fitur
@@ -37,12 +43,12 @@ SQL tersebut membuat tabel `students` dan `attendance`, mengaktifkan RLS tanpa m
 
 ### Migrasi database yang sudah ada (wajib sebelum update ini)
 
-Versi 1.2.0 menambahkan kolom nomor siswa permanen (`student_number`). Database lama perlu dimigrasikan satu kali sebelum versi aplikasi ini digunakan:
+Versi 1.2.0 memperkenalkan kolom nomor siswa permanen (`student_number`). Paket 1.2.1 menyempurnakan migrasi agar nomor siswa lama mengikuti urutan nama pada daftar versi sebelumnya. Database lama perlu dimigrasikan sebelum versi aplikasi ini digunakan:
 
 1. Buka Supabase → **SQL Editor**.
 2. Buka file `supabase/migrations/20261209_student_number.sql` dari paket ini.
 3. Salin seluruh SQL dan jalankan satu kali.
-4. Versi sebelumnya belum menyimpan nomor siswa permanen (kolom “No” hanya nomor urut tampilan). Migrasi memberi nomor pada siswa lama berdasarkan waktu pembuatan data, lalu menyiapkan nomor otomatis lanjutan untuk siswa baru. UUID siswa, QR token, dan riwayat presensi tidak diubah.
+4. Pada source code versi sebelumnya, tabel siswa belum memiliki kolom nomor permanen; “No” pada tabel presensi hanya nomor urut tampilan. Migrasi memberi nomor permanen kepada siswa lama mengikuti urutan nama yang digunakan daftar siswa sebelumnya, mempertahankan nomor `student_number` yang sudah terisi jika ada, lalu melanjutkan nomor otomatis untuk siswa baru. Jika database Anda memiliki kolom nomor khusus lain bernama `no` yang tidak ada pada schema sumber, periksa dan cocokkan terlebih dahulu sebelum migrasi. UUID siswa, QR token, dan riwayat presensi tidak diubah.
 
 Jangan menghapus tabel `students` atau `attendance`, dan jangan menjalankan perintah reset database. File `supabase/schema.sql` juga sudah diperbarui agar pembuatan database baru menyertakan nomor siswa.
 

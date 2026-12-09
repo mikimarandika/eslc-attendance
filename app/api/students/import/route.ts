@@ -42,7 +42,10 @@ function cellText(cell: ExcelJS.Cell): string {
 
 function studentKey(name: string, className: string, phone: string) {
   const normalizePart = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID");
-  return `${normalizePart(name)}|${normalizePart(className)}|${phone.replace(/\D/g, "")}`;
+  let phoneDigits = phone.replace(/\D/g, "");
+  if (phoneDigits.startsWith("0")) phoneDigits = `62${phoneDigits.slice(1)}`;
+  else if (phoneDigits.startsWith("8")) phoneDigits = `62${phoneDigits}`;
+  return `${normalizePart(name)}|${normalizePart(className)}|${phoneDigits}`;
 }
 
 function findColumn(headers: Map<number, string>, aliases: string[]) {
