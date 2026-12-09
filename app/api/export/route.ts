@@ -141,8 +141,28 @@ export async function GET(request: NextRequest) {
       periodLabel = `Laporan bulanan: ${new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(Date.UTC(year, monthNumber - 1, 1, 5)))}`;
       filePeriod = month;
       sheetName = "Rekap Bulanan";
+    } else if (mode === "range") {
+      const requestedFrom = search.get("from") || "";
+      const requestedTo = search.get("to") || "";
+      if (!isValidIsoDate(requestedFrom) || !isValidIsoDate(requestedTo)) {
+        return NextResponse.json({ error: "Tanggal awal dan tanggal akhir wajib diisi dengan format yang benar." }, { status: 400 });
+      }
+      if (requestedFrom > requestedTo) {
+        return NextResponse.json({ error: "Tanggal awal tidak boleh melewati tanggal akhir." }, { status: 400 });
+      }
+      from = requestedFrom;
+      to = requestedTo;
+      if (from === to) {
+        periodLabel = `Laporan harian: ${formatIndonesianDate(from)}`;
+        filePeriod = from;
+        sheetName = "Rekap Harian";
+      } else {
+        periodLabel = `Laporan rentang tanggal: ${formatIndonesianDate(from)} – ${formatIndonesianDate(to)}`;
+        filePeriod = `${from}-sd-${to}`;
+        sheetName = "Rekap Rentang";
+      }
     } else {
-      return NextResponse.json({ error: "Mode ekspor harus harian, mingguan, atau bulanan." }, { status: 400 });
+      return NextResponse.json({ error: "Mode ekspor harus harian, mingguan, bulanan, atau rentang tanggal." }, { status: 400 });
     }
 
     const data = await readAttendance(from, to);
@@ -298,7 +318,13 @@ export async function GET(request: NextRequest) {
     worksheet.getCell(`A${lastRow + 2}`).alignment = { wrapText: true };
 
     const buffer = await workbook.xlsx.writeBuffer();
-    const periodName = mode === "day" ? "Harian" : mode === "week" ? "Mingguan" : "Bulanan";
+    const periodName = mode === "day" || (mode === "range" && from === to)
+      ? "Harian"
+      : mode === "week"
+        ? "Mingguan"
+        : mode === "range"
+          ? "Rentang"
+          : "Bulanan";
     const fileName = `ESLC-Rekap-${periodName}-${filePeriod}.xlsx`;
     return new NextResponse(Buffer.from(buffer), {
       headers: {

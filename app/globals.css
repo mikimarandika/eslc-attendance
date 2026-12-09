@@ -235,3 +235,28 @@
   .report-mode-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
   .report-mode-switch button{padding-inline:4px;font-size:9px}
 }
+
+
+/* ESLC Attendance v1.2.4 — custom inclusive date-range attendance export */
+.calendar-day.range-selected:not(.selected){background:#eaf3ff;border-color:#b9d4f4;color:#285e9f}
+.calendar-day.range-start,.calendar-day.range-end{background:#1c68b8;border-color:#1c68b8;color:#fff;box-shadow:0 4px 11px rgba(28,104,184,.18)}
+.calendar-day.range-start small,.calendar-day.range-end small{color:#e5f2ff}
+.range-selection-panel{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px;padding:13px;border:1px solid #dfe9f6;border-radius:12px;background:#f7faff}
+.range-date-card{display:grid;gap:4px;min-width:165px}
+.range-date-card small{color:#8292a9;font-size:8px;font-weight:900;letter-spacing:.08em}
+.range-date-card strong{color:#1d3d73;font-size:11px;font-weight:900}
+.range-arrow{color:#7690b3;font-weight:900}
+.range-reset-button{min-height:34px;padding:0 10px;font-size:10px}
+.range-reset-button:disabled{opacity:.45;cursor:not-allowed}
+.range-prompt{display:flex;min-height:180px;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:24px;text-align:center;color:#7590b4}
+.range-prompt strong{color:#244475;font:900 14px 'Nunito',sans-serif}
+.range-prompt p{max-width:480px;margin:0;color:#8796aa;font-size:10px;line-height:1.7}
+.is-disabled{opacity:.48!important;cursor:not-allowed!important;pointer-events:auto}
+@media(max-width:600px){
+  .report-mode-switch{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .range-selection-panel{justify-content:stretch;gap:8px}
+  .range-date-card{min-width:calc(50% - 30px);flex:1}
+  .range-date-card strong{font-size:10px}
+  .range-arrow{display:none}
+  .range-reset-button{width:100%;justify-content:center}
+}

@@ -1,4 +1,4 @@
-# Pembaruan ESLC Attendance v1.2.2 — GitHub, Supabase, dan Vercel
+# Pembaruan ESLC Attendance v1.2.4 — GitHub, Supabase, dan Vercel
 
 ## 1. Sebelum mengganti source code
 
@@ -8,13 +8,13 @@
 - Jika migrasi nomor siswa sudah berhasil dijalankan sebelumnya, jangan jalankan ulang hanya untuk memasang versi aplikasi ini.
 - Jangan menjalankan `supabase/schema.sql` pada database ESLC lama dan jangan menghapus/reset tabel.
 
-## 2. Unggah source code v1.2.2 ke GitHub
+## 2. Unggah source code v1.2.4 ke GitHub
 
 1. Unduh dan ekstrak ZIP pembaruan.
 2. Buka folder `eslc-attendance-app`.
 3. Unggah **isi folder tersebut** ke root repository GitHub pada branch produksi (umumnya `main`). Jangan mengunggah file ZIP sebagai satu file dan jangan membuat folder bersarang `eslc-attendance-app/eslc-attendance-app`.
 4. Pastikan `package.json` berada langsung di root repository, berdampingan dengan folder `app/`, `lib/`, `public/`, dan `supabase/`.
-5. Ganti file lama dengan file v1.2.2, lalu commit dengan pesan `Update ESLC Attendance v1.2.2`.
+5. Ganti file lama dengan file v1.2.4, lalu commit dengan pesan `Update ESLC Attendance v1.2.4`.
 6. Jangan mengunggah `.env.local`, token, password, atau file rahasia ke GitHub.
 
 ## 3. Pastikan konfigurasi Vercel
@@ -57,9 +57,9 @@ Paket menggunakan `exceljs`; Vercel memasangnya dari `package.json` selama build
 2. Di menu Data Siswa, pastikan panel **Impor Data Siswa dari Excel** tampil di atas formulir tambah siswa.
 3. Unduh template Excel, isi satu siswa per baris, lalu unggah file `.xlsx`.
 4. Pastikan ringkasan impor menampilkan jumlah data ditambahkan, duplikat, dan baris yang perlu diperbaiki.
-5. Di menu Rekap Presensi, pastikan pilihan **Per Hari**, **Per Minggu**, dan **Per Bulan** muncul.
-6. Pilih tanggal pada kalender. Mode mingguan menggunakan rentang Senin–Minggu dari tanggal terpilih.
-7. Pastikan tombol unduh menghasilkan file `.xlsx` untuk periode yang dipilih.
+5. Di menu Rekap Presensi, pastikan pilihan **Per Hari**, **Per Minggu**, **Per Bulan**, dan **Rentang** muncul.
+6. Pilih tanggal pada kalender. Mode mingguan menggunakan rentang Senin–Minggu dari tanggal terpilih. Mode Rentang memakai dua klik kalender: tanggal pertama sebagai awal dan tanggal kedua sebagai akhir (inklusif); tanggal yang sama dua kali menghasilkan laporan satu hari.
+7. Pastikan tombol unduh menghasilkan file `.xlsx` untuk periode yang dipilih; pada mode Rentang, data yang diekspor harus sama dengan tanggal awal sampai tanggal akhir yang tampil.
 8. Lakukan hard refresh browser (`Ctrl + Shift + R`). Jika masih melihat tampilan lama, tutup lalu buka kembali PWA/browser dan pastikan deployment yang terbaru berstatus `Ready`.
 
 ## Catatan keamanan dan data

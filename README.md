@@ -1,12 +1,19 @@
 # ESLC — English as Second Language Course Attendance
 
+## Catatan pembaruan v1.2.4
+
+- Menambahkan mode **Rentang Tanggal** pada Rekap Presensi. Klik tanggal pertama sebagai awal, lalu klik tanggal kedua sebagai akhir; kedua tanggal ikut dihitung.
+- Klik tanggal yang sama dua kali untuk menghasilkan rekap satu hari. Pilihan tanggal akhir yang lebih awal otomatis ditukar agar rentang tetap berurutan.
+- Tabel rekap yang ditampilkan dan file Excel menggunakan filter tanggal yang sama.
+- Mengubah versi cache Service Worker agar browser/PWA mengambil versi aset terbaru setelah deployment.
+
 ## Catatan audit paket 1.2.2
 
 - Penomoran siswa lama mengikuti urutan nama pada daftar versi sebelumnya; nomor yang sudah terisi tidak ditimpa.
 - Pendeteksian duplikat menyamakan nomor WhatsApp dengan awalan `08`, `8`, atau `62`.
 - Build produksi harus tetap dikonfirmasi melalui `npm run build` di lingkungan yang dapat mengunduh dependency.
 
-Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Next.js, Supabase PostgreSQL, pemindaian kamera browser, impor data siswa dari Excel, ekspor laporan `.xlsx` berformat profesional, kalender rekap harian/bulanan, dan integrasi opsional WhatsApp Business Cloud API.
+Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Next.js, Supabase PostgreSQL, pemindaian kamera browser, impor data siswa dari Excel, ekspor laporan `.xlsx` berformat profesional, kalender rekap harian/mingguan/bulanan serta rentang tanggal bebas, dan integrasi opsional WhatsApp Business Cloud API.
 
 ## Fitur
 
@@ -20,7 +27,7 @@ Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Ne
 - PWA installable: dapat ditambahkan ke layar utama Android dan iPhone; menyediakan halaman offline informatif (fitur presensi tetap membutuhkan internet).
 - Tanggal dan jam presensi dibuat oleh server dengan zona `Asia/Jakarta`.
 - Satu presensi per siswa per tanggal; scan ulang ditolak sebagai duplikat.
-- Rekap presensi dengan kalender, filter harian/bulanan, ringkasan per bulan, dan ekspor workbook Excel `.xlsx` berformat profesional (judul, ringkasan, tabel, filter, freeze header, dan pengaturan cetak).
+- Rekap presensi dengan kalender, filter harian/mingguan/bulanan atau rentang tanggal bebas dengan dua klik (tanggal awal dan akhir; tanggal yang sama dua kali menghasilkan laporan satu hari), ringkasan per bulan, dan ekspor workbook Excel `.xlsx` berformat profesional (judul, ringkasan, tabel, filter, freeze header, dan pengaturan cetak).
 - Notifikasi template WhatsApp sesudah presensi, bila Cloud API sudah dikonfigurasi.
 - Data uji Marcel dengan nomor orang tua `083848444763` (disimpan sebagai `6283848444763`).
 
@@ -181,3 +188,14 @@ Pilih mode **Per Minggu** pada kalender. Tanggal yang dipilih menjadi acuan ming
 - Template impor Excel (.xlsx) dan ringkasan jumlah data berhasil, duplikat, serta baris tidak valid.
 - Kalender rekap dengan mode per hari, per minggu (Senin–Minggu), dan per bulan.
 - Ekspor rekap hanya dalam format Excel (.xlsx) untuk ketiga periode.
+
+
+## Rentang tanggal bebas (v1.2.4)
+
+- Pada menu Rekap Presensi pilih **Rentang**.
+- Klik tanggal pertama sebagai tanggal awal, lalu klik tanggal kedua sebagai tanggal akhir.
+- Kedua tanggal dihitung inklusif. Jika tanggal akhir diklik sebelum tanggal awal, aplikasi otomatis mengurutkan rentangnya.
+- Klik tanggal yang sama dua kali untuk membuat laporan satu hari.
+- Klik **Reset** untuk memulai pilihan rentang baru.
+- Data tabel dan ekspor Excel menggunakan rentang tanggal yang sama.
+- Endpoint ekspor menggunakan `GET /api/export?mode=range&from=YYYY-MM-DD&to=YYYY-MM-DD`; apabila `from` dan `to` sama, nama laporan/file menjadi laporan harian.
