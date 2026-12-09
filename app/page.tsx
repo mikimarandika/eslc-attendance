@@ -2,8 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight, ClipboardList,
-  Download, FileSpreadsheet, GraduationCap, LogOut, MessageCircle, QrCode, RefreshCw,
+  Activity, BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList,
+  Download, FileDown, FileSpreadsheet, FileUp, GraduationCap, LogOut, MessageCircle, QrCode, RefreshCw,
   ScanLine, Search, ShieldCheck, Smartphone, UserPlus, Users, X, XCircle, Clock3, Pencil,
   Camera, CameraOff
 } from "lucide-react";
@@ -11,6 +11,7 @@ import InstallAppButton from "./pwa-install";
 
 type Student = {
   id: string;
+  student_number: number;
   name: string;
   class_name: string;
   parent_name: string | null;
@@ -25,11 +26,13 @@ type AttendanceRecord = {
   whatsapp_message: string;
   whatsapp_status: "sent" | "failed" | "not_configured" | "pending";
   whatsapp_error: string | null;
-  students: { id: string; name: string; class_name: string; parent_phone: string } | Array<{ id: string; name: string; class_name: string; parent_phone: string }>;
+  students: { id: string; student_number: number; name: string; class_name: string; parent_phone: string; parent_name?: string | null } | Array<{ id: string; student_number: number; name: string; class_name: string; parent_phone: string; parent_name?: string | null }>;
 };
 
 type Notice = { kind: "success" | "error" | "info"; text: string };
 type Tab = "overview" | "scan" | "students" | "attendance";
+type ReportMode = "day" | "month";
+type ImportSummary = { created?: number; duplicate?: number; invalid?: number; firstNumber?: number | null; lastNumber?: number | null; issues?: Array<{ row: number; message: string }> };
 
 function jakartaToday() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -45,6 +48,17 @@ function formatDate(value: string) {
 
 function formatTime(value: string) {
   return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(value));
+}
+
+function monthBounds(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, "0")}` };
+}
+
+function monthCaption(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(Date.UTC(year, monthNumber - 1, 1, 5)));
 }
 
 function studentFromRecord(record: AttendanceRecord) {
@@ -69,11 +83,18 @@ export default function Home() {
   const [students, setStudents] = useState<Student[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [attendanceDate, setAttendanceDate] = useState(jakartaToday());
+  const [calendarMonth, setCalendarMonth] = useState(jakartaToday().slice(0, 7));
+  const [reportMode, setReportMode] = useState<ReportMode>("day");
+  const [monthAttendance, setMonthAttendance] = useState<AttendanceRecord[]>([]);
+  const [monthLoading, setMonthLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [studentSearch, setStudentSearch] = useState("");
   const [formBusy, setFormBusy] = useState(false);
   const [studentForm, setStudentForm] = useState({ name: "", className: "", parentName: "", parentPhone: "" });
+  const [importBusy, setImportBusy] = useState(false);
+  const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [editForm, setEditForm] = useState({ name: "", className: "", parentName: "", parentPhone: "" });
   const [cameraMessage, setCameraMessage] = useState("Kamera belum aktif. Tekan tombol mulai untuk meminta izin kamera.");
@@ -90,7 +111,7 @@ export default function Home() {
     window.setTimeout(() => setNotice((current) => current?.text === text ? null : current), 6500);
   }, []);
 
-  const loadData = useCallback(async (date = attendanceDate) => {
+  const loadData = useCallback(async (date = jakartaToday()) => {
     setLoadingData(true);
     try {
       const [studentResponse, attendanceResponse] = await Promise.all([
@@ -108,7 +129,27 @@ export default function Home() {
     } finally {
       setLoadingData(false);
     }
-  }, [attendanceDate, notify]);
+  }, [notify]);
+
+  const reportMonthBounds = useMemo(() => monthBounds(calendarMonth), [calendarMonth]);
+
+  const loadMonthAttendance = useCallback(async () => {
+    setMonthLoading(true);
+    try {
+      const response = await fetch(`/api/attendance?from=${encodeURIComponent(reportMonthBounds.from)}&to=${encodeURIComponent(reportMonthBounds.to)}`, { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Gagal memuat rekap bulanan.");
+      setMonthAttendance(payload.attendance || []);
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Gagal memuat rekap bulanan.");
+    } finally {
+      setMonthLoading(false);
+    }
+  }, [reportMonthBounds.from, reportMonthBounds.to, notify]);
+
+  useEffect(() => {
+    if (authenticated && tab === "attendance") void loadMonthAttendance();
+  }, [authenticated, tab, loadMonthAttendance]);
 
   useEffect(() => {
     let alive = true;
@@ -130,8 +171,8 @@ export default function Home() {
   }, [authenticated, loadData]);
 
   useEffect(() => {
-    if (authenticated && tab === "attendance") void loadData(attendanceDate);
-  }, [attendanceDate, authenticated, tab, loadData]);
+    if (authenticated && tab === "attendance" && reportMode === "day") void loadData(attendanceDate);
+  }, [attendanceDate, authenticated, tab, loadData, reportMode]);
 
   useEffect(() => {
     if (!scannerActive || tab !== "scan") return;
@@ -249,6 +290,8 @@ export default function Home() {
     setAuthenticated(false);
     setStudents([]);
     setAttendance([]);
+    setMonthAttendance([]);
+    setImportSummary(null);
     setScannerActive(false);
     setTab("overview");
   }
@@ -272,6 +315,31 @@ export default function Home() {
       notify("error", error instanceof Error ? error.message : "Gagal membuat data siswa.");
     } finally {
       setFormBusy(false);
+    }
+  }
+
+  async function importStudents(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setImportBusy(true);
+    setImportSummary(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/students/import", { method: "POST", body: formData });
+      const payload = await response.json();
+      if (payload && (typeof payload.created === "number" || typeof payload.invalid === "number")) {
+        setImportSummary(payload);
+      }
+      if (!response.ok) throw new Error(payload.error || "Gagal mengimpor data siswa.");
+      await loadData();
+      notify("success", payload.message || `${payload.created || 0} siswa berhasil diimpor.`);
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : "Gagal mengimpor file Excel.");
+    } finally {
+      setImportBusy(false);
+      input.value = "";
     }
   }
 
@@ -359,10 +427,33 @@ export default function Home() {
   const filteredStudents = useMemo(() => {
     const query = studentSearch.trim().toLowerCase();
     if (!query) return students;
-    return students.filter((student) => `${student.name} ${student.class_name} ${student.parent_phone}`.toLowerCase().includes(query));
+    return students.filter((student) => `${student.student_number} ${student.name} ${student.class_name} ${student.parent_phone}`.toLowerCase().includes(query));
   }, [students, studentSearch]);
 
   const attendanceTotal = attendance.length;
+  const calendarAttendanceCount = useMemo(() => {
+    const counts = new Map<string, number>();
+    monthAttendance.forEach((record) => counts.set(record.attendance_date, (counts.get(record.attendance_date) || 0) + 1));
+    return counts;
+  }, [monthAttendance]);
+  const calendarCells = useMemo(() => {
+    const [year, monthNumber] = calendarMonth.split("-").map(Number);
+    const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const mondayOffset = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7;
+    return [...Array(mondayOffset).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => `${calendarMonth}-${String(index + 1).padStart(2, "0")}`)];
+  }, [calendarMonth]);
+  const visibleAttendance = reportMode === "month" ? monthAttendance : attendance;
+  const exportHref = reportMode === "month"
+    ? `/api/export?mode=month&month=${encodeURIComponent(calendarMonth)}`
+    : `/api/export?mode=day&date=${encodeURIComponent(attendanceDate)}`;
+
+  function changeCalendarMonth(offset: number) {
+    const [year, monthNumber] = calendarMonth.split("-").map(Number);
+    const next = new Date(Date.UTC(year, monthNumber - 1 + offset, 1));
+    const nextMonth = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
+    setCalendarMonth(nextMonth);
+    setAttendanceDate(`${nextMonth}-01`);
+  }
 
   if (checkingSession) {
     return <main className="loading-screen"><div className="loader" /><span>Menyiapkan portal ESLC...</span></main>;
@@ -406,7 +497,7 @@ export default function Home() {
         <div className="sidebar-spacer" />
         <div className="side-support"><div className="support-icon"><MessageCircle size={18} /></div><strong>WhatsApp ESLC</strong><span>{senderNumber}</span><small>Nomor bisnis pengirim</small></div>
         <button className="logout-button" onClick={() => void logout()}><LogOut size={17} /> Keluar dari Portal</button>
-        <div className="side-version">ESLC Attendance · v1.1.1</div>
+        <div className="side-version">ESLC Attendance · v1.2.0</div>
       </aside>
       <nav className="mobile-bottom-nav" aria-label="Navigasi utama">
         <button className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}><Activity size={19} /><span>Ringkasan</span></button>
@@ -439,7 +530,7 @@ export default function Home() {
               <section className="panel quick-panel"><div className="panel-heading"><div><h2>Akses Cepat</h2><p>Fitur operasional presensi</p></div></div>
                 <button className="quick-action" onClick={() => setTab("scan")}><span className="quick-icon blue-bg"><ScanLine size={20} /></span><span><strong>Scan QR Presensi</strong><small>Catat kehadiran siswa melalui kamera</small></span><ChevronRight size={17} /></button>
                 <button className="quick-action" onClick={() => setTab("students")}><span className="quick-icon red-bg"><UserPlus size={20} /></span><span><strong>Tambah Siswa</strong><small>Daftarkan siswa dan buat QR unik</small></span><ChevronRight size={17} /></button>
-                <button className="quick-action" onClick={() => setTab("attendance")}><span className="quick-icon yellow-bg"><FileSpreadsheet size={20} /></span><span><strong>Unduh Rekap</strong><small>Ekspor laporan ke format CSV/Excel</small></span><ChevronRight size={17} /></button>
+                <button className="quick-action" onClick={() => setTab("attendance")}><span className="quick-icon yellow-bg"><FileSpreadsheet size={20} /></span><span><strong>Unduh Rekap</strong><small>Unduh laporan Excel harian atau bulanan</small></span><ChevronRight size={17} /></button>
                 <div className={`integration-note ${whatsappConfigured ? "connected" : "not-connected"}`}><span className="integration-dot" /><div><strong>{whatsappConfigured ? "WhatsApp API siap" : "WhatsApp belum dikonfigurasi"}</strong><small>{whatsappConfigured ? "Notifikasi akan dikirim setelah presensi." : "Isi kredensial Cloud API untuk mengaktifkan notifikasi."}</small></div></div>
               </section>
             </div>
@@ -466,7 +557,8 @@ export default function Home() {
           {tab === "students" && <>
             <div className="page-heading"><div><span className="eyebrow">STUDENT DIRECTORY</span><h1>Data <span>Siswa</span></h1><p>Kelola daftar siswa dan QR Code presensi masing-masing.</p></div><div className="heading-count"><GraduationCap size={19} /><strong>{students.length}</strong><span>Siswa</span></div></div>
             <div className="students-layout">
-              <section className="panel add-student-panel"><div className="panel-heading"><div><h2>Tambah Siswa Baru</h2><p>QR Code unik dibuat otomatis setelah data disimpan.</p></div><span className="form-step">01</span></div>
+              <section className="panel add-student-panel">
+                <div className="panel-heading"><div><h2>Tambah Siswa Baru</h2><p>QR Code unik dibuat otomatis setelah data disimpan.</p></div><span className="form-step">01</span></div>
                 <form onSubmit={createStudent} className="student-form">
                   <label>Nama lengkap siswa<input value={studentForm.name} onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })} placeholder="Contoh: Marcel" maxLength={100} required /></label>
                   <label>Kelas / Level<input value={studentForm.className} onChange={(e) => setStudentForm({ ...studentForm, className: e.target.value })} placeholder="Contoh: Beginner A" maxLength={50} required /></label>
@@ -474,19 +566,71 @@ export default function Home() {
                   <label>Nomor WhatsApp orang tua<input type="tel" value={studentForm.parentPhone} onChange={(e) => setStudentForm({ ...studentForm, parentPhone: e.target.value })} placeholder="083848444763" required /><small>Masukkan nomor aktif Indonesia. Sistem menormalkan ke format +62.</small></label>
                   <button type="submit" className="primary-button full-button" disabled={formBusy}>{formBusy ? <span className="button-loader" /> : <UserPlus size={17} />} Simpan Siswa & Buat QR</button>
                 </form>
+
+                <div className="student-import-box">
+                  <div className="import-heading"><span className="import-icon"><FileSpreadsheet size={19} /></span><div><strong>Impor Data dari Excel</strong><small>Tambahkan banyak siswa sekaligus ke database.</small></div></div>
+                  <input ref={importFileRef} className="hidden-file-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={importStudents} aria-label="Pilih file Excel data siswa" />
+                  <button type="button" className="secondary-button import-select-button" onClick={() => importFileRef.current?.click()} disabled={importBusy || formBusy}>
+                    {importBusy ? <span className="button-loader dark-loader" /> : <FileUp size={17} />}{importBusy ? "Memproses file..." : "Pilih File Excel (.xlsx)"}
+                  </button>
+                  <a className="template-download" href="/api/students/template"><FileDown size={15} /> Unduh Template Excel</a>
+                  <p className="import-help">Nomor siswa dibuat otomatis melanjutkan nomor terakhir di database. QR siswa lama tidak berubah. Baris duplikat akan dilewati.</p>
+                  {importSummary && <div className="import-summary" role="status">
+                    <strong>Ringkasan impor</strong>
+                    <div className="import-summary-stats"><span><b>{importSummary.created || 0}</b> ditambahkan</span><span><b>{importSummary.duplicate || 0}</b> duplikat</span><span><b>{importSummary.invalid || 0}</b> perlu diperbaiki</span></div>
+                    {typeof importSummary.firstNumber === "number" && typeof importSummary.lastNumber === "number" && <small>Nomor siswa baru: {importSummary.firstNumber}–{importSummary.lastNumber}</small>}
+                    {Boolean(importSummary.issues?.length) && <ul>{importSummary.issues?.slice(0, 5).map((issue) => <li key={`${issue.row}-${issue.message}`}>Baris {issue.row}: {issue.message}</li>)}</ul>}
+                  </div>}
+                </div>
               </section>
               <section className="panel student-list-panel"><div className="panel-heading"><div><h2>Daftar Siswa</h2><p>{students.length} siswa terdaftar di database ESLC</p></div><button className="icon-button" onClick={() => void loadData()} aria-label="Perbarui daftar"><RefreshCw size={17} /></button></div>
-                <div className="search-box"><Search size={17} /><input value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Cari nama, kelas, atau nomor WhatsApp..." /></div>
-                {filteredStudents.length === 0 ? <EmptyState icon={<Users size={24} />} title="Siswa belum ditemukan" text={students.length ? "Ubah kata pencarian Anda." : "Tambahkan siswa pertama melalui formulir di samping."} /> : <div className="student-list">{filteredStudents.map((student) => <div className="student-row" key={student.id}><span className="student-avatar">{student.name.slice(0, 1).toUpperCase()}</span><div className="student-main"><strong>{student.name}</strong><small>{student.class_name} · {student.parent_phone}</small></div><div className="student-actions"><button className="qr-action" onClick={() => void showStudentQr(student)}><QrCode size={16} /> QR</button><button className="more-action edit-action" title="Ubah data siswa" aria-label={`Ubah data ${student.name}`} onClick={() => beginEditStudent(student)}><Pencil size={15} /></button><button className="more-action" title="Buat ulang QR" aria-label={`Buat ulang QR ${student.name}`} onClick={() => void showStudentQr(student, true)}><RefreshCw size={15} /></button></div></div>)}</div>}
+                <div className="search-box"><Search size={17} /><input value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Cari nomor, nama, kelas, atau WhatsApp..." /></div>
+                {filteredStudents.length === 0 ? <EmptyState icon={<Users size={24} />} title="Siswa belum ditemukan" text={students.length ? "Ubah kata pencarian Anda." : "Tambahkan siswa pertama melalui formulir di samping."} /> : <div className="student-list">{filteredStudents.map((student) => <div className="student-row" key={student.id}><span className="student-avatar">{student.name.slice(0, 1).toUpperCase()}</span><div className="student-number-tag">{student.student_number}</div><div className="student-main"><strong>{student.name}</strong><small>{student.class_name} · {student.parent_phone}</small></div><div className="student-actions"><button className="qr-action" onClick={() => void showStudentQr(student)}><QrCode size={16} /> QR</button><button className="more-action edit-action" title="Ubah data siswa" aria-label={`Ubah data ${student.name}`} onClick={() => beginEditStudent(student)}><Pencil size={15} /></button><button className="more-action" title="Buat ulang QR" aria-label={`Buat ulang QR ${student.name}`} onClick={() => void showStudentQr(student, true)}><RefreshCw size={15} /></button></div></div>)}</div>}
               </section>
             </div>
           </>}
 
           {tab === "attendance" && <>
-            <div className="page-heading"><div><span className="eyebrow">ATTENDANCE REPORT</span><h1>Rekap <span>Presensi</span></h1><p>Lihat catatan kehadiran siswa dan unduh laporan untuk administrasi.</p></div><a className="primary-button anchor-button" href={`/api/export?date=${encodeURIComponent(attendanceDate)}`}><Download size={17} /> Unduh Excel / CSV</a></div>
-            <section className="panel attendance-panel"><div className="attendance-toolbar"><div><h2>Data Kehadiran</h2><p>{attendance.length} catatan pada {formatDate(attendanceDate)}</p></div><label className="date-filter"><CalendarDays size={16} /><span>Tanggal</span><input type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} /></label></div>
-              {attendance.length === 0 ? <EmptyState icon={<ClipboardList size={26} />} title="Belum ada data pada tanggal ini" text="Pilih tanggal lain atau lakukan scan QR untuk mencatat kehadiran." action={<button className="secondary-button" onClick={() => setTab("scan")}><ScanLine size={16} /> Buka Scanner</button>} /> : <div className="table-scroll"><table className="attendance-table"><thead><tr><th>NO</th><th>NAMA SISWA</th><th>KELAS</th><th>TANGGAL MASUK</th><th>JAM MASUK</th><th>NO WHATSAPP</th><th>STATUS PESAN</th></tr></thead><tbody>{attendance.map((record, index) => { const student = studentFromRecord(record); return <tr key={record.id}><td className="row-number">{index + 1}</td><td><div className="student-cell"><span className="student-initial">{student?.name?.slice(0, 1) || "S"}</span><strong>{student?.name || "—"}</strong></div></td><td>{student?.class_name || "—"}</td><td>{formatDate(record.attendance_date)}</td><td><span className="time-cell"><Clock3 size={14} />{formatTime(record.checked_in_at)} WIB</span></td><td>{student?.parent_phone || "—"}</td><td><StatusPill status={record.whatsapp_status} /></td></tr>; })}</tbody></table></div>}
-              <div className="report-foot"><span><ShieldCheck size={15} /> Data diambil langsung dari database ESLC.</span><a href={`/api/export?date=${encodeURIComponent(attendanceDate)}`}><Download size={15} /> Download CSV</a></div>
+            <div className="page-heading"><div><span className="eyebrow">ATTENDANCE REPORT</span><h1>Rekap <span>Presensi</span></h1><p>Pilih tanggal pada kalender untuk melihat data harian atau unduh laporan bulanan dalam format Excel.</p></div><a className="primary-button anchor-button" href={exportHref}><FileSpreadsheet size={17} /> Unduh Excel {reportMode === "day" ? "Harian" : "Bulanan"}</a></div>
+
+            <section className="panel report-calendar-panel">
+              <div className="calendar-panel-top">
+                <div><span className="eyebrow">FILTER LAPORAN</span><h2>Kalender Presensi</h2><p>Pilih tanggal tertentu atau tampilkan seluruh data satu bulan.</p></div>
+                <div className="report-mode-switch" role="group" aria-label="Mode rekap presensi">
+                  <button type="button" className={reportMode === "day" ? "active" : ""} onClick={() => setReportMode("day")}><CalendarDays size={15} /> Per Hari</button>
+                  <button type="button" className={reportMode === "month" ? "active" : ""} onClick={() => setReportMode("month")}><FileSpreadsheet size={15} /> Per Bulan</button>
+                </div>
+              </div>
+              <div className="calendar-heading">
+                <button type="button" className="calendar-nav-button" aria-label="Bulan sebelumnya" onClick={() => changeCalendarMonth(-1)}><ChevronLeft size={19} /></button>
+                <strong>{monthCaption(calendarMonth)}</strong>
+                <button type="button" className="calendar-nav-button" aria-label="Bulan berikutnya" onClick={() => changeCalendarMonth(1)}><ChevronRight size={19} /></button>
+              </div>
+              <div className="attendance-calendar" role="grid" aria-label={`Kalender ${monthCaption(calendarMonth)}`}>
+                {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((day) => <span className="calendar-weekday" key={day}>{day}</span>)}
+                {calendarCells.map((date, index) => {
+                  if (!date) return <span className="calendar-empty" key={`empty-${index}`} />;
+                  const dayNumber = Number(date.slice(-2));
+                  const count = calendarAttendanceCount.get(date) || 0;
+                  const selected = date === attendanceDate;
+                  const today = date === jakartaToday();
+                  return <button type="button" role="gridcell" aria-selected={selected} aria-label={`${formatDate(date)}${count ? `, ${count} presensi` : ", belum ada presensi"}`} key={date} className={`calendar-day ${selected ? "selected" : ""} ${today ? "today" : ""} ${count ? "has-attendance" : ""}`} onClick={() => { setAttendanceDate(date); setReportMode("day"); }}>
+                    <span>{dayNumber}</span>{count > 0 && <small>{count}</small>}
+                  </button>;
+                })}
+              </div>
+              <div className="calendar-legend"><span><i className="legend-selected" /> Tanggal dipilih</span><span><i className="legend-attendance" /> Ada presensi</span><span><i className="legend-today" /> Hari ini</span></div>
+              <div className="calendar-summary">
+                <div><small>Total presensi bulan ini</small><strong>{monthAttendance.length}</strong></div>
+                <div><small>Hari dengan presensi</small><strong>{calendarAttendanceCount.size}</strong></div>
+                <div><small>{reportMode === "day" ? "Tanggal dipilih" : "Periode laporan"}</small><strong>{reportMode === "day" ? formatDate(attendanceDate) : monthCaption(calendarMonth)}</strong></div>
+              </div>
+            </section>
+
+            <section className="panel attendance-panel">
+              <div className="attendance-toolbar"><div><span className="eyebrow">{reportMode === "day" ? "DAILY ATTENDANCE" : "MONTHLY ATTENDANCE"}</span><h2>{reportMode === "day" ? "Data Kehadiran Harian" : "Data Kehadiran Bulanan"}</h2><p>{reportMode === "day" ? `${attendance.length} siswa tercatat hadir pada ${formatDate(attendanceDate)}` : `${monthAttendance.length} catatan selama ${monthCaption(calendarMonth)}`}</p></div><a className="secondary-button report-download-small" href={exportHref}><Download size={16} /> Unduh Excel</a></div>
+              {(reportMode === "month" ? monthLoading : loadingData) ? <div className="report-loading"><span className="loader" /> Memuat rekap presensi...</div> : visibleAttendance.length === 0 ? <EmptyState icon={<ClipboardList size={26} />} title={reportMode === "day" ? "Belum ada data pada tanggal ini" : "Belum ada presensi pada bulan ini"} text={reportMode === "day" ? "Pilih tanggal lain pada kalender atau lakukan scan QR untuk mencatat kehadiran." : "Pilih bulan lain atau lakukan scan QR untuk mengisi rekap presensi."} action={<button className="secondary-button" onClick={() => setTab("scan")}><ScanLine size={16} /> Buka Scanner</button>} /> : <div className="table-scroll"><table className="attendance-table"><thead><tr><th>NO</th><th>NO. SISWA</th><th>NAMA SISWA</th><th>KELAS</th><th>TANGGAL MASUK</th><th>JAM MASUK</th><th>NO WHATSAPP</th><th>STATUS PESAN</th></tr></thead><tbody>{visibleAttendance.map((record, index) => { const student = studentFromRecord(record); return <tr key={record.id}><td className="row-number">{index + 1}</td><td className="row-number">{student?.student_number ?? "—"}</td><td><div className="student-cell"><span className="student-initial">{student?.name?.slice(0, 1) || "S"}</span><strong>{student?.name || "—"}</strong></div></td><td>{student?.class_name || "—"}</td><td>{formatDate(record.attendance_date)}</td><td><span className="time-cell"><Clock3 size={14} />{formatTime(record.checked_in_at)} WIB</span></td><td>{student?.parent_phone ? `+${student.parent_phone}` : "—"}</td><td><StatusPill status={record.whatsapp_status} /></td></tr>; })}</tbody></table></div>}
+              <div className="report-foot"><span><ShieldCheck size={15} /> Data diambil langsung dari database ESLC · Zona waktu WIB.</span><a href={exportHref}><Download size={15} /> Unduh Excel {reportMode === "day" ? "Harian" : "Bulanan"}</a></div>
             </section>
           </>}
         </div>

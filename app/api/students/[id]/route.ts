@@ -43,7 +43,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         parent_phone: parentPhone
       })
       .eq("id", id)
-      .select("id,name,class_name,parent_name,parent_phone,created_at")
+      .select("id,student_number,name,class_name,parent_name,parent_phone,created_at")
       .single();
 
     if (error) throw error;

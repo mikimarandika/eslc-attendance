@@ -1,19 +1,30 @@
+## Catatan update ESLC Attendance v1.2.0
+
+Sebelum deploy versi ini ke Vercel, jalankan SQL migrasi `supabase/migrations/20261209_student_number.sql` pada Supabase SQL Editor. Migrasi menambahkan nomor siswa permanen dan menjaga UUID, QR token, serta riwayat presensi lama. Jangan reset atau menghapus tabel database. Setelah migrasi berhasil, push seluruh isi folder proyek ke GitHub dan deploy ulang di Vercel.
+
+Versi ini juga memerlukan dependency `exceljs`, yang akan dipasang otomatis oleh `npm install` saat build.
+
+---
+
 # Panduan singkat GitHub → Vercel untuk ESLC
 
 ## A. Unggah ke GitHub
 
 1. Ekstrak ZIP.
 2. Buka folder `eslc-attendance` dan unggah **isi di dalamnya** ke root repository GitHub. Jangan unggah ZIP sebagai file tunggal.
-3. Pastikan `package.json` terlihat langsung di halaman utama repository. Struktur root minimal berisi `app/`, `lib/`, `public/`, `supabase/`, `package.json`, dan `next.config.ts`. Versi pembaruan ini adalah ESLC Attendance 1.1.1. Nomor bisnis/pengirim yang ditampilkan: `081280788600`; nomor orang tua Marcel: `083848444763`.
+3. Pastikan `package.json` terlihat langsung di halaman utama repository. Struktur root minimal berisi `app/`, `lib/`, `public/`, `supabase/`, `package.json`, dan `next.config.ts`. Versi pembaruan ini adalah ESLC Attendance 1.2.0. Nomor bisnis/pengirim yang ditampilkan: `081280788600`; nomor orang tua Marcel: `083848444763`.
 4. Jangan unggah `.env.local` atau nilai API key/password. `.gitignore` sudah mengecualikan `.env.local`.
 
 ## B. Siapkan database Supabase
 
-1. Buat project Supabase.
-2. Buka SQL Editor, jalankan seluruh isi `supabase/schema.sql` satu kali. Ini membuat tabel siswa/presensi dan memasukkan data uji Marcel.
+1. Buat project Supabase bila belum memilikinya.
+2. **Database baru:** buka SQL Editor, jalankan seluruh isi `supabase/schema.sql` satu kali. Ini membuat tabel siswa/presensi dan memasukkan data uji Marcel.
+3. **Database dari ESLC versi sebelumnya:** jangan jalankan reset database. Jalankan hanya `supabase/migrations/20261209_student_number.sql` satu kali untuk menambahkan `student_number` dan mempertahankan seluruh UUID, QR token, serta riwayat presensi lama.
 3. Ambil Project URL dan Supabase Secret key (`sb_secret_...`) dari pengaturan API Keys. Simpan key ini sebagai rahasia server. Project lama yang belum memakai key baru dapat memakai `service_role` lama.
 
 ## C. Hubungkan GitHub ke Vercel
+
+Pastikan migrasi database sudah selesai terlebih dahulu jika Anda memakai database lama. Versi 1.2.0 juga memakai `exceljs`; dependency ini dipasang otomatis ketika Vercel menjalankan instalasi paket dari `package.json`.
 
 1. Buka Vercel Dashboard → Add New → Project.
 2. Import repository GitHub ESLC.

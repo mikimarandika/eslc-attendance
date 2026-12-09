@@ -1,6 +1,8 @@
 -- ESLC Attendance System — jalankan seluruh file ini di Supabase SQL Editor.
 create extension if not exists pgcrypto;
 
+create sequence if not exists public.students_student_number_seq;
+
 create table if not exists public.students (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 1 and 100),
@@ -10,6 +12,36 @@ create table if not exists public.students (
   qr_token text not null unique,
   created_at timestamptz not null default now()
 );
+
+-- Tambahkan nomor permanen dengan aman, termasuk bila schema ini dijalankan pada database lama.
+alter table public.students add column if not exists student_number bigint;
+with numbered_students as (
+  select id, row_number() over (order by created_at asc nulls last, id asc) as assigned_number
+  from public.students where student_number is null
+)
+update public.students as students
+set student_number = numbered_students.assigned_number
+from numbered_students
+where students.id = numbered_students.id;
+select setval(
+  'public.students_student_number_seq',
+  greatest(coalesce((select max(student_number) from public.students), 0), 1),
+  coalesce((select max(student_number) from public.students), 0) > 0
+);
+alter table public.students alter column student_number set default nextval('public.students_student_number_seq');
+alter table public.students alter column student_number set not null;
+alter sequence public.students_student_number_seq owned by public.students.student_number;
+grant usage, select on sequence public.students_student_number_seq to service_role;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'students_student_number_key'
+      and conrelid = 'public.students'::regclass
+  ) then
+    alter table public.students add constraint students_student_number_key unique (student_number);
+  end if;
+end $$;
 
 create table if not exists public.attendance (
   id uuid primary key default gen_random_uuid(),

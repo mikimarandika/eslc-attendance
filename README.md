@@ -1,11 +1,11 @@
 # ESLC — English as Second Language Course Attendance
 
-Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Next.js, Supabase PostgreSQL, pemindaian kamera browser, ekspor CSV yang dapat dibuka di Excel, dan integrasi opsional WhatsApp Business Cloud API.
+Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Next.js, Supabase PostgreSQL, pemindaian kamera browser, impor data siswa dari Excel, ekspor laporan `.xlsx` berformat profesional, kalender rekap harian/bulanan, dan integrasi opsional WhatsApp Business Cloud API.
 
 ## Fitur
 
 - Login portal administrator dengan cookie HTTP-only.
-- Tambah siswa, nomor WhatsApp orang tua, dan QR unik per siswa.
+- Tambah siswa manual atau impor massal dari workbook Excel `.xlsx`; nomor siswa dibuat otomatis melanjutkan nomor terakhir di database.
 - Tampilkan, unduh, cetak, dan buat ulang QR siswa.
 - Scan QR dengan kamera belakang HP/tablet atau webcam; pemilihan kamera belakang otomatis dengan fallback ke kamera lingkungan perangkat.
 - Area scan menyesuaikan ukuran layar/video kamera dan menampilkan petunjuk jika HTTPS atau izin kamera bermasalah.
@@ -14,7 +14,7 @@ Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Ne
 - PWA installable: dapat ditambahkan ke layar utama Android dan iPhone; menyediakan halaman offline informatif (fitur presensi tetap membutuhkan internet).
 - Tanggal dan jam presensi dibuat oleh server dengan zona `Asia/Jakarta`.
 - Satu presensi per siswa per tanggal; scan ulang ditolak sebagai duplikat.
-- Rekap presensi berdasarkan tanggal dan ekspor CSV berformat UTF-8 (dapat dibuka di Excel).
+- Rekap presensi dengan kalender, filter harian/bulanan, ringkasan per bulan, dan ekspor workbook Excel `.xlsx` berformat profesional (judul, ringkasan, tabel, filter, freeze header, dan pengaturan cetak).
 - Notifikasi template WhatsApp sesudah presensi, bila Cloud API sudah dikonfigurasi.
 - Data uji Marcel dengan nomor orang tua `083848444763` (disimpan sebagai `6283848444763`).
 
@@ -34,6 +34,17 @@ Aplikasi presensi siswa berbasis QR Code untuk ESLC. Aplikasi ini menggunakan Ne
 5. Aplikasi membaca key tersebut dari variabel server bernama `SUPABASE_SERVICE_ROLE_KEY`. Nama variabel dipertahankan agar sesuai dengan kode; nilainya boleh berupa Supabase Secret key terbaru. Jangan pernah memasukkannya ke kode browser, GitHub, atau variabel yang diawali `NEXT_PUBLIC_`.
 
 SQL tersebut membuat tabel `students` dan `attendance`, mengaktifkan RLS tanpa memberi akses publik, dan menambahkan siswa uji Marcel. Jangan jalankan seed berulang kali bila ingin menghindari banyak data uji; perintah seed memeriksa nama Marcel dan kelas Trial Class.
+
+### Migrasi database yang sudah ada (wajib sebelum update ini)
+
+Versi 1.2.0 menambahkan kolom nomor siswa permanen (`student_number`). Database lama perlu dimigrasikan satu kali sebelum versi aplikasi ini digunakan:
+
+1. Buka Supabase → **SQL Editor**.
+2. Buka file `supabase/migrations/20261209_student_number.sql` dari paket ini.
+3. Salin seluruh SQL dan jalankan satu kali.
+4. Versi sebelumnya belum menyimpan nomor siswa permanen (kolom “No” hanya nomor urut tampilan). Migrasi memberi nomor pada siswa lama berdasarkan waktu pembuatan data, lalu menyiapkan nomor otomatis lanjutan untuk siswa baru. UUID siswa, QR token, dan riwayat presensi tidak diubah.
+
+Jangan menghapus tabel `students` atau `attendance`, dan jangan menjalankan perintah reset database. File `supabase/schema.sql` juga sudah diperbarui agar pembuatan database baru menyertakan nomor siswa.
 
 ## 3. Jalankan di komputer
 
@@ -72,6 +83,17 @@ Buka `http://localhost:3000`. Masuk dengan nilai `ADMIN_PASSWORD` yang sudah And
 4. Arahkan QR siswa ke kotak scan. Kamera akan berhenti setelah satu hasil scan diproses; tekan Mulai Scan lagi untuk siswa berikutnya.
 
 Jika kamera tidak terbuka, periksa izin situs: ikon gembok / Site settings → Camera → Allow, tutup aplikasi lain yang sedang memakai kamera, lalu muat ulang halaman. Scanner memerlukan HTTPS dan koneksi internet. `localhost` dapat digunakan untuk pengembangan lokal.
+
+### Impor siswa dari Excel
+
+1. Buka menu **Data Siswa**.
+2. Tekan **Unduh Template Excel** untuk mendapatkan format kolom yang sesuai.
+3. Isi satu siswa per baris pada sheet **Data Siswa**. Kolom wajib: `Nama Siswa`, `Kelas/Level`, dan `No WhatsApp Orang Tua`. Nama orang tua/wali boleh dikosongkan.
+4. Simpan sebagai **Excel Workbook (.xlsx)**.
+5. Tekan **Pilih File Excel (.xlsx)**. Sistem memvalidasi nomor WhatsApp, mendeteksi baris duplikat, lalu menambahkan siswa baru ke Supabase.
+6. Nomor siswa baru dibuat otomatis melanjutkan nomor paling akhir pada database. Setiap siswa baru mendapat QR unik. Siswa yang sudah ada dilewati agar UUID, QR, dan riwayat presensi lama tetap aman.
+
+Batas impor adalah 4 MB dan 2.000 baris per file. Baris dengan nama, kelas, atau nomor WhatsApp yang tidak valid akan ditampilkan dalam ringkasan impor untuk diperbaiki.
 
 ### Ubah data siswa
 
@@ -141,4 +163,4 @@ Pengirim tampilan di portal ESLC adalah `081280788600`. Atur `WHATSAPP_BUSINESS_
 
 ## Catatan fungsi
 
-Aplikasi ini adalah paket source code dan konfigurasi. Database online baru aktif setelah project Supabase dibuat dan environment diisi. Pesan WhatsApp sungguhan tidak dikirim sebelum Cloud API, nomor bisnis, token, dan template disiapkan. Fitur ekspor menghasilkan `.csv` yang dapat dibuka langsung dengan Microsoft Excel atau LibreOffice Calc.
+Aplikasi ini adalah paket source code dan konfigurasi. Database online baru aktif setelah project Supabase dibuat dan environment diisi. Pesan WhatsApp sungguhan tidak dikirim sebelum Cloud API, nomor bisnis, token, dan template disiapkan. Impor siswa menerima workbook Excel `.xlsx`. Ekspor rekap menghasilkan workbook Excel `.xlsx` berformat laporan, bukan CSV.

@@ -9,12 +9,19 @@ export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: "Akses admin diperlukan." }, { status: 401 });
   try {
-    const { data, error } = await getSupabase()
-      .from("students")
-      .select("id,name,class_name,parent_name,parent_phone,created_at")
-      .order("name", { ascending: true });
-    if (error) throw error;
-    return NextResponse.json({ students: data || [] });
+    const students = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await getSupabase()
+        .from("students")
+        .select("id,student_number,name,class_name,parent_name,parent_phone,created_at")
+        .order("student_number", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      students.push(...(data || []));
+      if (!data || data.length < pageSize) break;
+    }
+    return NextResponse.json({ students });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Gagal mengambil data siswa." }, { status: 500 });
   }
@@ -36,7 +43,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await getSupabase()
       .from("students")
       .insert({ name, class_name: className, parent_name: parentName || null, parent_phone: parentPhone, qr_token: qrToken })
-      .select("id,name,class_name,parent_name,parent_phone,created_at")
+      .select("id,student_number,name,class_name,parent_name,parent_phone,created_at")
       .single();
     if (error) throw error;
     return NextResponse.json({ student: data, qrToken }, { status: 201 });

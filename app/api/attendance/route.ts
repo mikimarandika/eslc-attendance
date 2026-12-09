@@ -6,20 +6,44 @@ import { sendAttendanceWhatsApp } from "@/lib/whatsapp";
 
 export const runtime = "nodejs";
 
+function isValidIsoDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 export async function GET(request: NextRequest) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: "Akses admin diperlukan." }, { status: 401 });
   try {
+    const from = request.nextUrl.searchParams.get("from");
+    const to = request.nextUrl.searchParams.get("to");
     const selectedDate = request.nextUrl.searchParams.get("date") || jakartaDate();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+
+    if (from || to) {
+      if (!from || !to || !isValidIsoDate(from) || !isValidIsoDate(to) || from > to) {
+        return NextResponse.json({ error: "Rentang tanggal tidak valid." }, { status: 400 });
+      }
+    } else if (!isValidIsoDate(selectedDate)) {
       return NextResponse.json({ error: "Format tanggal tidak valid." }, { status: 400 });
     }
-    const { data, error } = await getSupabase()
-      .from("attendance")
-      .select("id,attendance_date,checked_in_at,whatsapp_message,whatsapp_status,whatsapp_error,students(id,name,class_name,parent_phone)")
-      .eq("attendance_date", selectedDate)
-      .order("checked_in_at", { ascending: false });
-    if (error) throw error;
-    return NextResponse.json({ attendance: data || [], date: selectedDate });
+
+    const attendance = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      let query = getSupabase()
+        .from("attendance")
+        .select("id,attendance_date,checked_in_at,whatsapp_message,whatsapp_status,whatsapp_error,students(id,student_number,name,class_name,parent_phone,parent_name)")
+        .order("attendance_date", { ascending: false })
+        .order("checked_in_at", { ascending: false });
+      if (from && to) query = query.gte("attendance_date", from).lte("attendance_date", to);
+      else query = query.eq("attendance_date", selectedDate);
+      const { data, error } = await query.range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      attendance.push(...(data || []));
+      if (!data || data.length < pageSize) break;
+    }
+    return NextResponse.json({ attendance, date: selectedDate, from: from || null, to: to || null });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Gagal mengambil presensi." }, { status: 500 });
   }
@@ -35,7 +59,7 @@ export async function POST(request: NextRequest) {
     const supabase = getSupabase();
     const { data: student, error: studentError } = await supabase
       .from("students")
-      .select("id,name,class_name,parent_name,parent_phone")
+      .select("id,student_number,name,class_name,parent_name,parent_phone")
       .eq("qr_token", token)
       .single();
     if (studentError || !student) return NextResponse.json({ error: "QR Code tidak dikenal. Periksa QR siswa." }, { status: 404 });
@@ -79,7 +103,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      student: { name: student.name, className: student.class_name, parentPhone: student.parent_phone },
+      student: { name: student.name, className: student.class_name, parentPhone: student.parent_phone, studentNumber: student.student_number },
       attendance: { id: record.id, date, time, message },
       whatsapp
     }, { status: 201 });
