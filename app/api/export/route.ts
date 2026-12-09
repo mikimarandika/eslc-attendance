@@ -25,6 +25,20 @@ function monthRange(month: string) {
   return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, "0")}` };
 }
 
+function dateToIso(date: Date) {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+}
+
+function weekRange(dateValue: string) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const selected = new Date(Date.UTC(year, month - 1, day));
+  const mondayOffset = (selected.getUTCDay() + 6) % 7;
+  const monday = new Date(Date.UTC(year, month - 1, day - mondayOffset));
+  const sunday = new Date(monday);
+  sunday.setUTCDate(monday.getUTCDate() + 6);
+  return { from: dateToIso(monday), to: dateToIso(sunday) };
+}
+
 function statusText(status: string) {
   if (status === "sent") return "Terkirim";
   if (status === "failed") return "Gagal";
@@ -112,6 +126,13 @@ export async function GET(request: NextRequest) {
       periodLabel = `Laporan harian: ${formatIndonesianDate(date)}`;
       filePeriod = date;
       sheetName = "Rekap Harian";
+    } else if (mode === "week") {
+      const date = search.get("date") || "";
+      if (!isValidIsoDate(date)) return NextResponse.json({ error: "Tanggal acuan ekspor mingguan tidak valid." }, { status: 400 });
+      ({ from, to } = weekRange(date));
+      periodLabel = `Laporan mingguan: ${formatIndonesianDate(from)} – ${formatIndonesianDate(to)}`;
+      filePeriod = `${from}-sd-${to}`;
+      sheetName = "Rekap Mingguan";
     } else if (mode === "month") {
       const month = search.get("month") || "";
       if (!isValidMonth(month)) return NextResponse.json({ error: "Bulan ekspor tidak valid." }, { status: 400 });
@@ -121,7 +142,7 @@ export async function GET(request: NextRequest) {
       filePeriod = month;
       sheetName = "Rekap Bulanan";
     } else {
-      return NextResponse.json({ error: "Mode ekspor harus harian atau bulanan." }, { status: 400 });
+      return NextResponse.json({ error: "Mode ekspor harus harian, mingguan, atau bulanan." }, { status: 400 });
     }
 
     const data = await readAttendance(from, to);
@@ -277,7 +298,8 @@ export async function GET(request: NextRequest) {
     worksheet.getCell(`A${lastRow + 2}`).alignment = { wrapText: true };
 
     const buffer = await workbook.xlsx.writeBuffer();
-    const fileName = `ESLC-Rekap-${mode === "day" ? "Harian" : "Bulanan"}-${filePeriod}.xlsx`;
+    const periodName = mode === "day" ? "Harian" : mode === "week" ? "Mingguan" : "Bulanan";
+    const fileName = `ESLC-Rekap-${periodName}-${filePeriod}.xlsx`;
     return new NextResponse(Buffer.from(buffer), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

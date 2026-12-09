@@ -1,6 +1,6 @@
 # ESLC — English as Second Language Course Attendance
 
-## Catatan audit paket 1.2.1
+## Catatan audit paket 1.2.2
 
 - Penomoran siswa lama mengikuti urutan nama pada daftar versi sebelumnya; nomor yang sudah terisi tidak ditimpa.
 - Pendeteksian duplikat menyamakan nomor WhatsApp dengan awalan `08`, `8`, atau `62`.
@@ -43,7 +43,7 @@ SQL tersebut membuat tabel `students` dan `attendance`, mengaktifkan RLS tanpa m
 
 ### Migrasi database yang sudah ada (wajib sebelum update ini)
 
-Versi 1.2.0 memperkenalkan kolom nomor siswa permanen (`student_number`). Paket 1.2.1 menyempurnakan migrasi agar nomor siswa lama mengikuti urutan nama pada daftar versi sebelumnya. Database lama perlu dimigrasikan sebelum versi aplikasi ini digunakan:
+Versi 1.2.0 memperkenalkan kolom nomor siswa permanen (`student_number`). Paket 1.2.2 menyempurnakan migrasi agar nomor siswa lama mengikuti urutan nama pada daftar versi sebelumnya. Database lama perlu dimigrasikan sebelum versi aplikasi ini digunakan:
 
 1. Buka Supabase → **SQL Editor**.
 2. Buka file `supabase/migrations/20261209_student_number.sql` dari paket ini.
@@ -170,3 +170,14 @@ Pengirim tampilan di portal ESLC adalah `081280788600`. Atur `WHATSAPP_BUSINESS_
 ## Catatan fungsi
 
 Aplikasi ini adalah paket source code dan konfigurasi. Database online baru aktif setelah project Supabase dibuat dan environment diisi. Pesan WhatsApp sungguhan tidak dikirim sebelum Cloud API, nomor bisnis, token, dan template disiapkan. Impor siswa menerima workbook Excel `.xlsx`. Ekspor rekap menghasilkan workbook Excel `.xlsx` berformat laporan, bukan CSV.
+
+
+## Rekap presensi mingguan (v1.2.2)
+Pilih mode **Per Minggu** pada kalender. Tanggal yang dipilih menjadi acuan minggu Senin–Minggu; tabel dan ekspor Excel mengambil seluruh presensi dalam rentang tersebut.
+
+
+## Fitur v1.2.2
+- Panel impor data siswa dari Excel ditempatkan di atas formulir agar langsung terlihat.
+- Template impor Excel (.xlsx) dan ringkasan jumlah data berhasil, duplikat, serta baris tidak valid.
+- Kalender rekap dengan mode per hari, per minggu (Senin–Minggu), dan per bulan.
+- Ekspor rekap hanya dalam format Excel (.xlsx) untuk ketiga periode.

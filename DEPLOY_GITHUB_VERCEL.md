@@ -1,82 +1,70 @@
-## Catatan update ESLC Attendance v1.2.1
+# Pembaruan ESLC Attendance v1.2.2 — GitHub, Supabase, dan Vercel
 
-Sebelum deploy versi ini ke Vercel, jalankan SQL migrasi `supabase/migrations/20261209_student_number.sql` pada Supabase SQL Editor. Migrasi menambahkan nomor siswa permanen (siswa lama mengikuti urutan nama daftar sebelumnya) dan menjaga UUID, QR token, serta riwayat presensi lama. Jangan reset atau menghapus tabel database. Setelah migrasi berhasil, push seluruh isi folder proyek ke GitHub dan deploy ulang di Vercel.
+## 1. Sebelum mengganti source code
 
-Versi ini juga memerlukan dependency `exceljs`, yang akan dipasang otomatis oleh `npm install` saat build.
+- Pastikan Anda membuka repository GitHub yang saat ini terhubung ke project Vercel ESLC Attendance.
+- Backup tabel `students` dan `attendance` di Supabase.
+- Untuk database lama yang belum memiliki kolom `student_number`, jalankan migrasi `supabase/migrations/20261209_student_number.sql` satu kali di Supabase → SQL Editor.
+- Jika migrasi nomor siswa sudah berhasil dijalankan sebelumnya, jangan jalankan ulang hanya untuk memasang versi aplikasi ini.
+- Jangan menjalankan `supabase/schema.sql` pada database ESLC lama dan jangan menghapus/reset tabel.
 
----
+## 2. Unggah source code v1.2.2 ke GitHub
 
-# Panduan singkat GitHub → Vercel untuk ESLC
+1. Unduh dan ekstrak ZIP pembaruan.
+2. Buka folder `eslc-attendance-app`.
+3. Unggah **isi folder tersebut** ke root repository GitHub pada branch produksi (umumnya `main`). Jangan mengunggah file ZIP sebagai satu file dan jangan membuat folder bersarang `eslc-attendance-app/eslc-attendance-app`.
+4. Pastikan `package.json` berada langsung di root repository, berdampingan dengan folder `app/`, `lib/`, `public/`, dan `supabase/`.
+5. Ganti file lama dengan file v1.2.2, lalu commit dengan pesan `Update ESLC Attendance v1.2.2`.
+6. Jangan mengunggah `.env.local`, token, password, atau file rahasia ke GitHub.
 
-## A. Unggah ke GitHub
+## 3. Pastikan konfigurasi Vercel
 
-1. Ekstrak ZIP.
-2. Buka folder `eslc-attendance` dan unggah **isi di dalamnya** ke root repository GitHub. Jangan unggah ZIP sebagai file tunggal.
-3. Pastikan `package.json` terlihat langsung di halaman utama repository. Struktur root minimal berisi `app/`, `lib/`, `public/`, `supabase/`, `package.json`, dan `next.config.ts`. Versi pembaruan ini adalah ESLC Attendance 1.2.1. Nomor bisnis/pengirim yang ditampilkan: `081280788600`; nomor orang tua Marcel: `083848444763`.
-4. Jangan unggah `.env.local` atau nilai API key/password. `.gitignore` sudah mengecualikan `.env.local`.
+Buka Vercel → project ESLC Attendance → Settings.
 
-## B. Siapkan database Supabase
+- Framework Preset: Next.js.
+- Root Directory: `./` apabila `package.json` ada langsung di root repository.
+- Node.js Runtime: `22.x`.
+- Environment Variables lama harus tetap tersedia. Jangan menghapus atau mengganti nilai Supabase dan admin yang masih dipakai.
 
-1. Buat project Supabase bila belum memilikinya.
-2. **Database baru:** buka SQL Editor, jalankan seluruh isi `supabase/schema.sql` satu kali. Ini membuat tabel siswa/presensi dan memasukkan data uji Marcel.
-3. **Database dari ESLC versi sebelumnya:** jangan jalankan reset database. Jalankan hanya `supabase/migrations/20261209_student_number.sql` satu kali untuk menambahkan `student_number` dan mempertahankan seluruh UUID, QR token, serta riwayat presensi lama.
-3. Ambil Project URL dan Supabase Secret key (`sb_secret_...`) dari pengaturan API Keys. Simpan key ini sebagai rahasia server. Project lama yang belum memakai key baru dapat memakai `service_role` lama.
+Variabel server yang diperlukan:
 
-## C. Hubungkan GitHub ke Vercel
+| Nama | Wajib |
+|---|---|
+| `SUPABASE_URL` | Ya |
+| `SUPABASE_SERVICE_ROLE_KEY` | Ya |
+| `ADMIN_PASSWORD` | Ya |
+| `SESSION_SECRET` | Ya |
+| `WHATSAPP_BUSINESS_NUMBER` | Opsional untuk label nomor pengirim |
+| `WHATSAPP_ACCESS_TOKEN` | Opsional untuk integrasi WhatsApp |
+| `WHATSAPP_PHONE_NUMBER_ID` | Opsional untuk integrasi WhatsApp |
+| `WHATSAPP_TEMPLATE_NAME` | Opsional untuk template pesan |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Opsional, default `id` |
+| `WHATSAPP_API_VERSION` | Opsional |
 
-Pastikan migrasi database sudah selesai terlebih dahulu jika Anda memakai database lama. Versi 1.2.1 juga memakai `exceljs`; dependency ini dipasang otomatis ketika Vercel menjalankan instalasi paket dari `package.json`.
+Paket menggunakan `exceljs`; Vercel memasangnya dari `package.json` selama build.
 
-1. Buka Vercel Dashboard → Add New → Project.
-2. Import repository GitHub ESLC.
-3. Framework Preset: Next.js. Root Directory: `./` bila file `package.json` ada langsung di root repository.
-4. Pilih Node.js `22.x` pada pengaturan Build and Deployment.
-5. Tambahkan Environment Variables berikut untuk Production:
+## 4. Deploy ulang
 
-| Name | Value | Wajib? |
-|---|---|---|
-| `SUPABASE_URL` | Project URL dari Supabase | Ya |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Secret key (`sb_secret_...`) atau key lama `service_role` | Ya |
-| `ADMIN_PASSWORD` | Password admin kuat buatan ESLC | Ya |
-| `SESSION_SECRET` | String acak rahasia minimal 32 karakter | Ya |
-| `WHATSAPP_BUSINESS_NUMBER` | Nomor pengirim untuk ditampilkan pada portal, `081280788600` | Opsional |
-| `WHATSAPP_ACCESS_TOKEN` | Token Cloud API dari Meta | Opsional |
-| `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID ESLC dari Meta | Opsional |
-| `WHATSAPP_TEMPLATE_NAME` | Nama template pesan yang sudah disetujui | Opsional |
-| `WHATSAPP_TEMPLATE_LANGUAGE` | Kode bahasa template, default `id` | Opsional |
-| `WHATSAPP_API_VERSION` | Versi Graph API yang digunakan akun Meta | Opsional |
+- Bila repository GitHub sudah terhubung ke Vercel, commit pada branch produksi biasanya memulai deployment otomatis.
+- Buka Vercel → project ESLC Attendance → Deployments.
+- Tunggu sampai deployment terbaru berstatus `Ready`.
+- Jika tidak ada deployment otomatis, pilih deployment terbaru lalu gunakan menu `Redeploy`.
+- Jika build `Error`, buka Build Logs dan periksa pesan error sebelum mencoba lagi.
 
-Catatan: `WHATSAPP_BUSINESS_NUMBER` hanya mengatur nomor pengirim yang ditampilkan di portal. Pengiriman API sebenarnya memakai `WHATSAPP_PHONE_NUMBER_ID`; pastikan Phone Number ID tersebut milik nomor bisnis ESLC `081280788600`. Nomor orang tua Marcel yang dituju adalah `083848444763`.
+## 5. Verifikasi setelah deployment
 
-6. Klik Deploy. Setelah mengubah environment variables, lakukan redeploy agar deployment memuat nilai terbaru.
+1. Buka website ESLC dan login menggunakan `ADMIN_PASSWORD`.
+2. Di menu Data Siswa, pastikan panel **Impor Data Siswa dari Excel** tampil di atas formulir tambah siswa.
+3. Unduh template Excel, isi satu siswa per baris, lalu unggah file `.xlsx`.
+4. Pastikan ringkasan impor menampilkan jumlah data ditambahkan, duplikat, dan baris yang perlu diperbaiki.
+5. Di menu Rekap Presensi, pastikan pilihan **Per Hari**, **Per Minggu**, dan **Per Bulan** muncul.
+6. Pilih tanggal pada kalender. Mode mingguan menggunakan rentang Senin–Minggu dari tanggal terpilih.
+7. Pastikan tombol unduh menghasilkan file `.xlsx` untuk periode yang dipilih.
+8. Lakukan hard refresh browser (`Ctrl + Shift + R`). Jika masih melihat tampilan lama, tutup lalu buka kembali PWA/browser dan pastikan deployment yang terbaru berstatus `Ready`.
 
-### Update nomor orang tua Marcel pada database yang sudah ada
+## Catatan keamanan dan data
 
-Jika tabel sudah dibuat dari versi sebelumnya, buka Supabase → SQL Editor dan jalankan isi `supabase/update_marcel_parent_phone.sql` satu kali. Script ini mengubah nomor orang tua Marcel menjadi `083848444763` (nilai database: `6283848444763`). Untuk data uji pada instalasi baru, `supabase/schema.sql` sekarang sudah memakai nomor yang baru.
-
-Di Vercel, tambahkan/perbarui `WHATSAPP_BUSINESS_NUMBER=081280788600` lalu redeploy. Jika nomor pengirim Cloud API juga berubah, daftarkan nomor tersebut di Meta dan gunakan Phone Number ID miliknya; jangan memakai Phone Number ID nomor lama.
-
-## D. Tes setelah deploy
-
-1. Buka URL HTTPS Vercel dan login menggunakan `ADMIN_PASSWORD`.
-2. Buka menu Data Siswa, pastikan siswa Marcel tampil dan QR miliknya bisa dibuka.
-3. Untuk mengubah data, tekan ikon pensil pada baris siswa. Perubahan data tidak merotasi QR sehingga QR yang sudah dicetak tetap berlaku.
-4. Buka menu Scan Presensi di HP melalui Chrome Android atau Safari iPhone (bukan browser dalam aplikasi). Tekan Mulai Scan Kamera dan pilih Izinkan saat diminta.
-5. Scanner akan mencoba memilih kamera belakang; jika ID kamera tak dapat dipakai, scanner fallback ke `facingMode: environment`. Kotak scan dibuat dinamis sesuai dimensi video.
-6. Pastikan tanggal/jam presensi tercatat dan rekap dapat diekspor. Scan ulang pada hari yang sama semestinya ditolak sebagai duplikat.
-7. Tombol Instal App di header menyediakan prompt instalasi di browser yang mendukung. Di iPhone gunakan Safari → Share → Add to Home Screen.
-8. WhatsApp baru akan benar-benar terkirim setelah kredensial Cloud API, Phone Number ID, serta template yang disetujui sudah dikonfigurasi.
-
-### Jika kamera HP tidak terbuka
-
-- Pastikan URL dimulai `https://` dan halaman dibuka langsung di Chrome/Safari.
-- Buka Site settings / pengaturan situs pada browser, ubah Camera menjadi Allow, kemudian muat ulang.
-- Tutup aplikasi lain yang sedang memakai kamera.
-- Periksa apakah browser mendapat izin kamera dari pengaturan sistem HP.
-- Instalasi PWA tidak menghilangkan kebutuhan izin kamera; izin kamera tetap diberikan oleh browser/perangkat.
-
-## Catatan privasi dan keamanan
-
-- Simpan key Supabase, token Meta, `ADMIN_PASSWORD`, dan `SESSION_SECRET` hanya di Vercel Environment Variables atau `.env.local` lokal.
-- Jangan beri awalan `NEXT_PUBLIC_` pada secret. Jangan kirim secret melalui chat atau menaruhnya di repository.
-- Batasi akses portal admin. QR siswa bersifat pribadi; jangan bagikan ke publik. Dapatkan izin orang tua/wali sebelum menyimpan nomor dan mengirim notifikasi.
-- Aplikasi awal memakai satu password admin bersama; belum ada akun admin individual atau pembagian hak akses.
+- Migrasi `student_number` mempertahankan UUID siswa dan `qr_token`; jangan menghapus data lama.
+- Impor Excel menerima `.xlsx`, maksimal 4 MB dan 2.000 baris per unggahan.
+- Nomor WhatsApp orang tua adalah data pribadi. Batasi akses file dan portal kepada petugas yang berwenang.
+- Build produksi harus dikonfirmasi dari status deployment Vercel; pemeriksaan source lokal saja tidak membuktikan deployment berhasil.

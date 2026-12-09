@@ -1,4 +1,4 @@
-const CACHE_NAME = "eslc-pwa-v1-2";
+const CACHE_NAME = "eslc-pwa-v1-2-2";
 const CORE_ASSETS = ["/offline.html", "/eslc-logo.webp", "/icons/eslc-192.png", "/icons/eslc-512.png", "/icons/eslc-maskable-512.png"];
 
 self.addEventListener("install", (event) => {
