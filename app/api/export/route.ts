@@ -170,7 +170,7 @@ export async function GET(request: NextRequest) {
     workbook.title = `ESLC Attendance - ${sheetName}`;
     workbook.created = new Date();
     workbook.modified = new Date();
-    workbook.views = [{ x: 0, y: 0, width: 18000, height: 10000, firstSheet: 0, activeTab: 0 }];
+    workbook.views = [{ x: 0, y: 0, width: 18000, height: 10000, firstSheet: 0, activeTab: 0, visibility: "visible" }];
 
     const worksheet = workbook.addWorksheet(sheetName, {
       views: [{ state: "frozen", ySplit: 8, xSplit: 0, showGridLines: false }],

@@ -89,7 +89,8 @@ export async function POST(request: NextRequest) {
 
     const workbook = new ExcelJS.Workbook();
     try {
-      await workbook.xlsx.load(Buffer.from(await uploaded.arrayBuffer()));
+      const fileBuffer = Buffer.from(await uploaded.arrayBuffer());
+      await workbook.xlsx.load(fileBuffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
     } catch {
       return NextResponse.json({ error: "File tidak dapat dibaca sebagai Excel .xlsx. Unduh template ESLC lalu simpan kembali sebagai Excel Workbook." }, { status: 400 });
     }
